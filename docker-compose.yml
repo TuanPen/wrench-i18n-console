@@ -1,6 +1,4 @@
 # 控制台本地依赖：MySQL 8（初始化控制台 + 国际化表 + 菜单）与 Redis（登录令牌）。
-version: "3.8"
-
 services:
   mysql:
     image: mysql:8.0
