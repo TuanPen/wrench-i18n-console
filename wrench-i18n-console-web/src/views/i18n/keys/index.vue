@@ -1,0 +1,317 @@
+<template>
+  <div class="app-container">
+    <el-form :inline="true" :model="queryParams">
+      <el-form-item label="命名空间">
+        <el-select v-model="queryParams.namespace" clearable placeholder="全部" style="width: 180px" @change="getList">
+          <el-option v-for="ns in namespaces" :key="ns.namespace" :label="ns.namespace" :value="ns.namespace" />
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-button type="primary" @click="handleAdd">新增词条</el-button>
+        <el-button @click="getList">刷新</el-button>
+      </el-form-item>
+    </el-form>
+
+    <el-table v-loading="loading" :data="list" border>
+      <el-table-column label="ID" prop="id" width="70" />
+      <el-table-column label="完整 Key" prop="fullKey" min-width="240" show-overflow-tooltip />
+      <el-table-column label="类型" prop="keyType" width="110" />
+      <el-table-column label="状态" prop="lifecycle" width="100">
+        <template #default="{ row }">
+          <el-tag :type="row.lifecycle === 'ACTIVE' ? 'success' : 'info'">{{ row.lifecycle }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="参数签名" prop="placeholderSig" width="140" show-overflow-tooltip />
+      <el-table-column label="译文" min-width="220">
+        <template #default="{ row }">
+          <el-tag v-for="t in row.translations || []" :key="t.locale" size="small" style="margin: 2px 4px 2px 0"
+                  :type="t.status === 'REVIEWED' ? 'success' : 'warning'">
+            {{ t.locale }} · {{ t.status === 'REVIEWED' ? '已审校' : '草稿' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="说明" prop="description" min-width="160" show-overflow-tooltip />
+      <el-table-column label="更新时间" prop="updateTime" width="170" />
+      <el-table-column label="操作" width="180" fixed="right">
+        <template #default="{ row }">
+          <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+          <el-button link type="primary" @click="openTranslations(row)">译文</el-button>
+          <el-button link type="danger" :disabled="row.lifecycle !== 'ACTIVE'" @click="handleDeprecate(row)">废弃</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <el-dialog v-model="editOpen" :title="editTitle" width="820px" append-to-body>
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+        <el-row :gutter="12">
+          <el-col :span="8">
+            <el-form-item label="命名空间" prop="namespace">
+              <el-select v-model="form.namespace" filterable allow-create style="width: 100%">
+                <el-option v-for="ns in namespaces" :key="ns.namespace" :label="ns.namespace" :value="ns.namespace" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="模块" prop="module">
+              <el-input v-model="form.module" :disabled="isEdit" placeholder="如 action" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="词条名" prop="name">
+              <el-input v-model="form.name" :disabled="isEdit" placeholder="如 cancel" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="12">
+          <el-col :span="8">
+            <el-form-item label="类型">
+              <el-select v-model="form.keyType" style="width: 100%">
+                <el-option label="UI" value="UI" />
+                <el-option label="ERROR" value="ERROR" />
+                <el-option label="CONTENT_META" value="CONTENT_META" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="最大长度">
+              <el-input-number v-model="form.maxLength" :min="0" :max="5000" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="完整 Key">
+              <el-input :model-value="fullKeyPreview" disabled />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-form-item label="说明">
+          <el-input v-model="form.description" />
+        </el-form-item>
+        <el-form-item label="使用场景">
+          <el-input v-model="form.context" type="textarea" :rows="2" placeholder="给译者看的上下文" />
+        </el-form-item>
+        <el-divider content-position="left">译文</el-divider>
+        <el-table :data="form.translations" size="small" border>
+          <el-table-column label="语言" width="150">
+            <template #default="{ row }">
+              <el-select v-model="row.locale" size="small" filterable allow-create style="width: 100%">
+                <el-option v-for="l in locales" :key="l.localeTag" :label="l.localeTag" :value="l.localeTag" />
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column label="译文模板" min-width="320">
+            <template #default="{ row }">
+              <el-input v-model="row.value" size="small" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }"
+                        placeholder="PLAIN 直接写文本；ICU 支持 {n} 等占位符" />
+            </template>
+          </el-table-column>
+          <el-table-column label="格式" width="110">
+            <template #default="{ row }">
+              <el-select v-model="row.format" size="small">
+                <el-option label="PLAIN" value="PLAIN" />
+                <el-option label="ICU" value="ICU" />
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="80">
+            <template #default="{ $index }">
+              <el-button link type="danger" size="small" @click="form.translations.splice($index, 1)">移除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-button style="margin-top: 8px" size="small" @click="addTranslationRow">+ 添加译文</el-button>
+      </el-form>
+      <template #footer>
+        <el-button @click="editOpen = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitForm">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="transOpen" :title="transTitle" width="860px" append-to-body>
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 10px"
+                title="修改译文后状态回到草稿，点击“审校”后变为 REVIEWED；占位符需与其他语言一致" />
+      <el-table :data="transRows" size="small" border>
+        <el-table-column label="语言" prop="locale" width="120" />
+        <el-table-column label="译文模板" min-width="320">
+          <template #default="{ row }">
+            <el-input v-model="row.value" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" size="small" />
+          </template>
+        </el-table-column>
+        <el-table-column label="格式" width="110">
+          <template #default="{ row }">
+            <el-select v-model="row.format" size="small">
+              <el-option label="PLAIN" value="PLAIN" />
+              <el-option label="ICU" value="ICU" />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.status === 'REVIEWED' ? 'success' : 'warning'">{{ row.status }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="150">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="saveRowTranslation(row)">保存</el-button>
+            <el-button link type="success" size="small" :disabled="row.status === 'REVIEWED'" @click="reviewRow(row)">审校</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup name="I18nKey">
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  listKeys, getKey, saveKey, upsertTranslation, reviewTranslation, deprecateKey,
+  listNamespaces, listLocales
+} from '@/api/i18n'
+
+const loading = ref(false)
+const submitting = ref(false)
+const editOpen = ref(false)
+const transOpen = ref(false)
+const isEdit = ref(false)
+const editTitle = ref('')
+const transTitle = ref('')
+const list = ref([])
+const namespaces = ref([])
+const locales = ref([])
+const formRef = ref()
+const queryParams = ref({ namespace: undefined })
+const form = ref({ translations: [] })
+const currentKeyId = ref(null)
+const transRows = ref([])
+
+const rules = {
+  namespace: [{ required: true, message: '请输入命名空间', trigger: 'change' }],
+  module: [{ required: true, message: '请输入模块', trigger: 'blur' }],
+  name: [{ required: true, message: '请输入词条名', trigger: 'blur' }]
+}
+const fullKeyPreview = computed(() => [form.value.namespace, form.value.module, form.value.name].filter(Boolean).join('.'))
+
+async function getList() {
+  loading.value = true
+  try {
+    list.value = (await listKeys({ namespace: queryParams.value.namespace || undefined })) || []
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadMeta() {
+  try {
+    const [ns, lc] = await Promise.all([listNamespaces(), listLocales()])
+    namespaces.value = ns || []
+    locales.value = lc || []
+  } catch (e) {
+    // ignore
+  }
+}
+
+function addTranslationRow() {
+  form.value.translations.push({ locale: '', value: '', format: 'PLAIN' })
+}
+
+function handleAdd() {
+  isEdit.value = false
+  editTitle.value = '新增词条'
+  form.value = {
+    namespace: queryParams.value.namespace || (namespaces.value[0] && namespaces.value[0].namespace) || '',
+    module: '', name: '', keyType: 'UI', description: '', context: '', maxLength: 0,
+    translations: [{ locale: (locales.value[0] && locales.value[0].localeTag) || 'zh-CN', value: '', format: 'PLAIN' }]
+  }
+  editOpen.value = true
+  if (formRef.value) formRef.value.clearValidate()
+}
+
+async function handleEdit(row) {
+  try {
+    const detail = await getKey(row.id)
+    form.value = {
+      id: detail.id,
+      namespace: detail.namespace,
+      module: detail.module,
+      name: detail.name,
+      keyType: detail.keyType || 'UI',
+      description: detail.description,
+      context: detail.context,
+      maxLength: detail.maxLength || 0,
+      translations: (detail.translations || []).map(t => ({ locale: t.locale, value: t.value, format: t.format || 'PLAIN' }))
+    }
+    isEdit.value = true
+    editTitle.value = '编辑词条'
+    editOpen.value = true
+    if (formRef.value) formRef.value.clearValidate()
+  } catch (e) {
+    // ignore
+  }
+}
+
+function submitForm() {
+  formRef.value.validate(async valid => {
+    if (!valid) return
+    const payload = { ...form.value }
+    payload.translations = (payload.translations || []).filter(t => t.locale && t.value !== undefined && t.value !== null && String(t.value) !== '')
+    submitting.value = true
+    try {
+      await saveKey(payload)
+      ElMessage.success('保存成功')
+      editOpen.value = false
+      getList()
+    } finally {
+      submitting.value = false
+    }
+  })
+}
+
+async function openTranslations(row) {
+  try {
+    const detail = await getKey(row.id)
+    currentKeyId.value = detail.id
+    transTitle.value = `译文管理 · ${detail.fullKey}`
+    transRows.value = (detail.translations || []).map(t => ({
+      locale: t.locale, value: t.value, format: t.format || 'PLAIN', status: t.status
+    }))
+    transOpen.value = true
+  } catch (e) {
+    // ignore
+  }
+}
+
+async function saveRowTranslation(row) {
+  try {
+    const updated = await upsertTranslation(currentKeyId.value, row.locale, { value: row.value, format: row.format })
+    transRows.value = (updated.translations || []).map(t => ({ locale: t.locale, value: t.value, format: t.format || 'PLAIN', status: t.status }))
+    ElMessage.success('已保存')
+    getList()
+  } catch (e) {
+    // ignore
+  }
+}
+
+async function reviewRow(row) {
+  try {
+    const updated = await reviewTranslation(currentKeyId.value, row.locale)
+    transRows.value = (updated.translations || []).map(t => ({ locale: t.locale, value: t.value, format: t.format || 'PLAIN', status: t.status }))
+    ElMessage.success('已审校')
+    getList()
+  } catch (e) {
+    // ignore
+  }
+}
+
+function handleDeprecate(row) {
+  ElMessageBox.confirm(`确定废弃词条 ${row.fullKey} 吗？`, '提示', { type: 'warning' }).then(async () => {
+    await deprecateKey(row.id)
+    ElMessage.success('已废弃')
+    getList()
+  }).catch(() => {})
+}
+
+onMounted(() => {
+  loadMeta()
+  getList()
+})
+</script>

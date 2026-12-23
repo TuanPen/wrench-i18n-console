@@ -1,0 +1,27 @@
+# 控制台本地依赖：MySQL 8（初始化控制台 + 国际化表 + 菜单）与 Redis（登录令牌）。
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: wrench-i18n-console-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: wrench_i18n_console
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+      - ./sql/console_base.sql:/docker-entrypoint-initdb.d/01-console-base.sql:ro
+      - ./sql/wrench_i18n_tables.sql:/docker-entrypoint-initdb.d/02-i18n-tables.sql:ro
+      - ./sql/wrench_i18n_console_menu.sql:/docker-entrypoint-initdb.d/03-i18n-menu.sql:ro
+
+  redis:
+    image: redis:7-alpine
+    container_name: wrench-i18n-console-redis
+    ports:
+      - "6379:6379"
