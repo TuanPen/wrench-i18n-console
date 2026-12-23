@@ -1,6 +1,6 @@
 # Wrench i18n 控制台（独立项目）
 
-独立的国际化管理控制台（前端 + 后端 + 控制台初始化 SQL），通过 Maven 依赖引入 `wrench-i18n` 组件核心库（`wrench-i18n-types/domain/api/case/infrastructure/trigger`），在控制台进程内运行管理 API、发布/回滚与快照分发。组件仓库 `D://IdeaProjects//wrench-i18n` 保持纯组件，不包含本控制台代码。
+独立的国际化管理控制台（前端 + 后端 + 控制台初始化 SQL），通过 Maven 依赖引入 `wrench-i18n` 组件核心库（`wrench-i18n-types/domain/api/case/infrastructure/trigger`），在控制台进程内运行管理 API、发布/回滚与快照分发。组件仓库 `D:/IdeaProjects/wrench-i18n` 保持纯组件，不包含本控制台代码。
 
 ## 模块
 
