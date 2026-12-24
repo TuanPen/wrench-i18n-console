@@ -198,6 +198,25 @@ CREATE TABLE IF NOT EXISTS `i18n_missing_key_stat`
     KEY `idx_missing_count` (`missing_count`)
 ) ENGINE = InnoDB COMMENT = '线上缺失词条统计';
 
+-- 13. 转换模拟调试样例
+CREATE TABLE IF NOT EXISTS `i18n_simulate_sample`
+(
+    `id`                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `name`                VARCHAR(100) NOT NULL COMMENT '样例名称',
+    `route`               VARCHAR(255) NOT NULL DEFAULT '' COMMENT '模拟路由',
+    `content_type`        VARCHAR(128) NOT NULL DEFAULT 'application/json' COMMENT '响应内容类型',
+    `locale`              VARCHAR(32)  NULL COMMENT '显式语言',
+    `accept_language`     VARCHAR(128) NULL COMMENT 'Accept-Language',
+    `user_locale`         VARCHAR(32)  NULL COMMENT '用户偏好语言',
+    `cookie_locale`       VARCHAR(32)  NULL COMMENT 'Cookie 语言',
+    `route_default_locale` VARCHAR(32) NULL COMMENT '路由默认语言',
+    `opt_out`             TINYINT      NOT NULL DEFAULT 0 COMMENT '是否跳过转换',
+    `body`                MEDIUMTEXT   NOT NULL COMMENT '示例响应体',
+    `created_by`          VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '创建人',
+    `create_time`         DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
+    PRIMARY KEY (`id`)
+) ENGINE = InnoDB COMMENT = '转换模拟调试样例';
+
 -- ============================================================
 -- 初始化数据
 -- ============================================================

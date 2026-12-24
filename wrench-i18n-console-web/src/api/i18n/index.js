@@ -105,3 +105,19 @@ export function copyTranslations(ids, fromLocale, toLocale) {
 export function listMissingKeys(params) {
   return request({ url: `${BASE}/missing-keys`, method: 'get', params })
 }
+
+export function simulateTransform(data) {
+  return request({ url: `${BASE}/simulate`, method: 'post', data, timeout: 15000 })
+}
+
+export function listSimulateSamples() {
+  return request({ url: `${BASE}/simulate/samples`, method: 'get' })
+}
+
+export function saveSimulateSample(data) {
+  return request({ url: `${BASE}/simulate/samples`, method: 'post', data })
+}
+
+export function deleteSimulateSample(id) {
+  return request({ url: `${BASE}/simulate/samples/${id}`, method: 'delete' })
+}

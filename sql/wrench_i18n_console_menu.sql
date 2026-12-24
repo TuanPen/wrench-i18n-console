@@ -40,6 +40,7 @@ VALUES
 (2006, '发布与回滚', 2000, 6, 'releases', 'i18n/releases/index', '', '', 1, 0, 'C', '0', '0', 'i18n:release:list', 'upload', 'admin', NOW(), '', NULL, '快照发布、回滚与应急总闸'),
 (2007, '审计日志', 2000, 7, 'audits', 'i18n/audits/index', '', '', 1, 0, 'C', '0', '0', 'i18n:audit:list', 'log', 'admin', NOW(), '', NULL, '配置变更审计'),
 (2008, '缺失词条', 2000, 8, 'missing', 'i18n/missing/index', '', '', 1, 0, 'C', '0', '0', 'i18n:missing:list', 'question', 'admin', NOW(), '', NULL, '线上缺失词条统计'),
+(2009, '转换模拟器', 2000, 9, 'simulate', 'i18n/simulate/index', '', '', 1, 0, 'C', '0', '0', 'i18n:simulate:run', 'debug', 'admin', NOW(), '', NULL, '调试转换规则与译文'),
 
 (2010, '词条编辑', 2001, 1, '', NULL, '', '', 1, 0, 'F', '0', '0', 'i18n:key:edit', '', 'admin', NOW(), '', NULL, ''),
 (2011, '译文编辑', 2001, 2, '', NULL, '', '', 1, 0, 'F', '0', '0', 'i18n:translation:edit', '', 'admin', NOW(), '', NULL, ''),
@@ -67,13 +68,13 @@ DELETE FROM sys_role_menu WHERE role_id IN (100, 101, 102);
 
 -- 国际化管理员：全部菜单与按钮
 INSERT INTO sys_role_menu (role_id, menu_id)
-SELECT 100, menu_id FROM sys_menu WHERE menu_id BETWEEN 2000 AND 2008 OR menu_id BETWEEN 2010 AND 2020;
+SELECT 100, menu_id FROM sys_menu WHERE menu_id BETWEEN 2000 AND 2009 OR menu_id BETWEEN 2010 AND 2020;
 
 -- 国际化编辑：查看全部、维护配置与发布回滚，不含应急总闸
 INSERT INTO sys_role_menu (role_id, menu_id)
-SELECT 101, menu_id FROM sys_menu WHERE menu_id IN (2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008,
+SELECT 101, menu_id FROM sys_menu WHERE menu_id IN (2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009,
     2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2020);
 
--- 国际化译员：查看词条/命名空间/语言，维护与审校译文
+-- 国际化译员：查看词条/命名空间/语言，维护与审校译文，可使用转换模拟器
 INSERT INTO sys_role_menu (role_id, menu_id)
-SELECT 102, menu_id FROM sys_menu WHERE menu_id IN (2000, 2001, 2002, 2003, 2011, 2012);
+SELECT 102, menu_id FROM sys_menu WHERE menu_id IN (2000, 2001, 2002, 2003, 2009, 2011, 2012);
