@@ -23,7 +23,10 @@
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / 空 | 登录令牌与缓存 |
 | `I18N_INTERNAL_TOKEN` | 空 | 数据面分发接口 `X-Internal-Token` 校验令牌 |
 | `I18N_SIDECAR_URL` | `http://127.0.0.1:18080` | 控制台「转换模拟器」调用的数据面地址（`wrench.i18n.control.simulate.sidecar-url`） |
-| `I18N_SIMULATE_TIMEOUT_MS` | `3000` | 转换模拟调用数据面超时（毫秒） |
+| `I18N_SIMULATE_TIMEOUT_MS` | `3000` | 转换模拟单次调用数据面超时（毫秒） |
+| `I18N_SIMULATE_CONNECT_TIMEOUT_MS` | `1000` | 转换模拟连接数据面超时（毫秒） |
+| `I18N_SIMULATE_MAX_RETRIES` | `2` | 转换模拟失败重试次数（总尝试 = 1 + 重试数；仅对超时、连接失败、429/5xx 重试） |
+| `I18N_SIMULATE_RETRY_BACKOFF_MS` | `100` | 转换模拟重试退避基数（第 n 次等待 n × backoff） |
 | `I18N_DISTRIBUTION_TYPE` | `local` | 分发产物存储：`local` 或 `s3`（MinIO/S3 兼容） |
 | `I18N_DISTRIBUTION_DIR` | `./data/distribution` | local 模式产物目录 |
 | `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` / `MINIO_BUCKET` / `MINIO_REGION` | `http://127.0.0.1:9000` / `minioadmin` / `minioadmin` / `wrench-i18n` / `us-east-1` | s3 模式参数 |

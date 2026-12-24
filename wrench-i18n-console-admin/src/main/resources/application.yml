@@ -140,7 +140,10 @@ wrench:
       admin-token: ${I18N_ADMIN_TOKEN:}
       simulate:
         sidecar-url: ${I18N_SIDECAR_URL:http://127.0.0.1:18080}   # 控制台转换模拟器调用的数据面地址
-        timeout-ms: ${I18N_SIMULATE_TIMEOUT_MS:3000}
+        timeout-ms: ${I18N_SIMULATE_TIMEOUT_MS:3000}               # 单次调用超时
+        connect-timeout-ms: ${I18N_SIMULATE_CONNECT_TIMEOUT_MS:1000}
+        max-retries: ${I18N_SIMULATE_MAX_RETRIES:2}                # 失败重试次数（总尝试 = 1 + max-retries）
+        retry-backoff-ms: ${I18N_SIMULATE_RETRY_BACKOFF_MS:100}    # 退避基数，第 n 次重试等待 n * backoff
       distribution:
         type: ${I18N_DISTRIBUTION_TYPE:local}   # local | s3（MinIO / S3 兼容）
         local-dir: ${I18N_DISTRIBUTION_DIR:./data/distribution}
