@@ -25,6 +25,7 @@
         <div class="pointer-actions">
           <el-button type="primary" @click="handlePublish">发布新版本</el-button>
           <el-button @click="handleValidate">发布校验</el-button>
+          <el-button @click="openDiff">版本对比</el-button>
           <el-button :type="pointer.emergencyDisabled ? 'success' : 'danger'" plain @click="toggleEmergency">
             {{ pointer.emergencyDisabled ? '关闭应急总闸' : '开启应急总闸' }}
           </el-button>
@@ -67,6 +68,51 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="diffOpen" title="版本内容对比" width="860px" append-to-body>
+      <el-form :inline="true">
+        <el-form-item label="基准版本">
+          <el-select v-model="diffFrom" style="width: 130px">
+            <el-option v-for="r in readyReleases" :key="r.version" :label="'v' + r.version" :value="r.version" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="目标版本">
+          <el-select v-model="diffTo" style="width: 130px">
+            <el-option v-for="r in readyReleases" :key="r.version" :label="'v' + r.version" :value="r.version" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="loadDiff">对比</el-button>
+        </el-form-item>
+      </el-form>
+      <div v-if="diff">
+        <el-descriptions :column="3" border size="small">
+          <el-descriptions-item label="新增词条">{{ diff.addedKeys.length }}</el-descriptions-item>
+          <el-descriptions-item label="删除词条">{{ diff.removedKeys.length }}</el-descriptions-item>
+          <el-descriptions-item label="译文变化">{{ diff.translationChanges.length }}</el-descriptions-item>
+          <el-descriptions-item label="规则变化">{{ diff.rulesChanged ? '有变化' : '无变化' }}</el-descriptions-item>
+          <el-descriptions-item label="映射集新增/删除">
+            {{ diff.addedMappingSets.length }} / {{ diff.removedMappingSets.length }}
+          </el-descriptions-item>
+          <el-descriptions-item label="映射集内容变化">{{ diff.changedMappingSets.length }}</el-descriptions-item>
+        </el-descriptions>
+        <div v-if="diff.addedKeys.length" class="section-title">新增词条</div>
+        <div v-if="diff.addedKeys.length" class="diff-tags">
+          <el-tag v-for="k in diff.addedKeys" :key="k" type="success" size="small">{{ k }}</el-tag>
+        </div>
+        <div v-if="diff.removedKeys.length" class="section-title">删除词条</div>
+        <div v-if="diff.removedKeys.length" class="diff-tags">
+          <el-tag v-for="k in diff.removedKeys" :key="k" type="danger" size="small">{{ k }}</el-tag>
+        </div>
+        <div v-if="diff.translationChanges.length" class="section-title">译文变化</div>
+        <el-table v-if="diff.translationChanges.length" :data="diff.translationChanges" size="small" border max-height="320">
+          <el-table-column label="Key" prop="fullKey" min-width="200" show-overflow-tooltip />
+          <el-table-column label="语言" prop="locale" width="90" />
+          <el-table-column label="变更前" prop="before" min-width="180" show-overflow-tooltip />
+          <el-table-column label="变更后" prop="after" min-width="180" show-overflow-tooltip />
+        </el-table>
+      </div>
+    </el-dialog>
+
     <el-dialog v-model="reportOpen" title="发布校验结果" width="560px" append-to-body>
       <el-result :icon="report.passed ? 'success' : 'error'"
                  :title="report.passed ? '校验通过' : '校验未通过'"
@@ -90,17 +136,24 @@ import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getPointer, listReleases, validateRelease, publishRelease, rollbackRelease,
-  emergencyDisable, emergencyEnable
+  emergencyDisable, emergencyEnable, getReleaseDiff
 } from '@/api/i18n'
+import { computed } from 'vue'
 
 const loading = ref(false)
 const publishing = ref(false)
 const publishOpen = ref(false)
 const publishNote = ref('')
 const reportOpen = ref(false)
+const diffOpen = ref(false)
+const diffFrom = ref(null)
+const diffTo = ref(null)
+const diff = ref(null)
 const report = ref({ passed: false, errors: [], warnings: [] })
 const pointer = ref({})
 const releases = ref([])
+const readyReleases = computed(() => (releases.value || []).filter(r => r.status === 'READY')
+  .sort((a, b) => b.version - a.version))
 
 async function loadAll() {
   loading.value = true
@@ -146,18 +199,38 @@ function handleRollback(row) {
 
 function toggleEmergency() {
   const target = !pointer.value.emergencyDisabled
-  const action = target ? '开启' : '关闭'
-  ElMessageBox.confirm(target
-    ? '开启后数据面会忽略请求语言与规则，统一按默认语言 en-US 渲染（不返回原始标记）；确定开启应急总闸吗？'
-    : '确定关闭应急总闸并恢复正常翻译吗？', '应急总闸', { type: 'warning' }).then(async () => {
-    if (target) {
-      await emergencyDisable()
-    } else {
-      await emergencyEnable()
-    }
-    ElMessage.success(`${action}成功`)
+  if (target) {
+    ElMessageBox.prompt('开启后数据面会忽略请求语言与规则，统一按默认语言 en-US 渲染（不返回原始标记）；确定开启应急总闸吗？',
+      '应急总闸', {
+        type: 'warning',
+        inputPlaceholder: '请填写开启原因（必填）',
+        inputValidator: (value) => (value && value.trim() ? true : '请填写开启原因')
+      }).then(async ({ value }) => {
+      await emergencyDisable(value.trim())
+      ElMessage.success('开启成功')
+      loadAll()
+    }).catch(() => {})
+    return
+  }
+  ElMessageBox.confirm('确定关闭应急总闸并恢复正常翻译吗？', '应急总闸', { type: 'warning' }).then(async () => {
+    await emergencyEnable()
+    ElMessage.success('关闭成功')
     loadAll()
   }).catch(() => {})
+}
+
+function openDiff() {
+  const ready = readyReleases.value
+  diffFrom.value = ready.length > 1 ? ready[1].version : (ready[0] && ready[0].version) || null
+  diffTo.value = ready.length ? ready[0].version : null
+  diff.value = null
+  diffOpen.value = true
+  if (diffFrom.value && diffTo.value) loadDiff()
+}
+
+async function loadDiff() {
+  if (!diffFrom.value || !diffTo.value) return
+  diff.value = await getReleaseDiff(diffFrom.value, diffTo.value)
 }
 
 onMounted(loadAll)
@@ -172,4 +245,5 @@ onMounted(loadAll)
 .section-title { font-weight: 600; margin: 8px 0 4px; }
 .report-list { margin: 0 0 8px 18px; padding: 0; font-size: 13px; }
 .report-list.error { color: #f56c6c; }
+.diff-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 </style>

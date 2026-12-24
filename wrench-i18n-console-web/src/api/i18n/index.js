@@ -67,12 +67,41 @@ export function rollbackRelease(version) {
 export function getPointer() {
   return request({ url: `${BASE}/pointer`, method: 'get' })
 }
-export function emergencyDisable() {
-  return request({ url: `${BASE}/pointer/emergency-disable`, method: 'post' })
+export function getReleaseDiff(from, to) {
+  return request({ url: `${BASE}/releases/diff`, method: 'get', params: { from, to } })
 }
-export function emergencyEnable() {
-  return request({ url: `${BASE}/pointer/emergency-enable`, method: 'post' })
+export function emergencyDisable(reason) {
+  return request({ url: `${BASE}/pointer/emergency-disable`, method: 'post', params: { reason } })
+}
+export function emergencyEnable(reason) {
+  return request({ url: `${BASE}/pointer/emergency-enable`, method: 'post', params: { reason } })
 }
 export function listAudits(limit = 100) {
   return request({ url: `${BASE}/audits`, method: 'get', params: { limit } })
+}
+
+export function exportKeys(params) {
+  return request({ url: `${BASE}/keys/export`, method: 'get', params, responseType: 'blob' })
+}
+
+export function importKeys(file, overwrite = false) {
+  const form = new FormData()
+  form.append('file', file)
+  return request({ url: `${BASE}/keys/import`, method: 'post', params: { overwrite }, data: form })
+}
+
+export function batchReviewTranslations(ids, locale) {
+  return request({ url: `${BASE}/keys/batch/review`, method: 'post', data: { ids, locale } })
+}
+
+export function batchDeprecateKeys(ids) {
+  return request({ url: `${BASE}/keys/batch/deprecate`, method: 'post', data: { ids } })
+}
+
+export function copyTranslations(ids, fromLocale, toLocale) {
+  return request({ url: `${BASE}/keys/batch/copy-translations`, method: 'post', data: { ids, fromLocale, toLocale } })
+}
+
+export function listMissingKeys(params) {
+  return request({ url: `${BASE}/missing-keys`, method: 'get', params })
 }

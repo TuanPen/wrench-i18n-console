@@ -13,6 +13,9 @@ service.interceptors.request.use(config => {
   if (getToken()) {
     config.headers['Authorization'] = 'Bearer ' + getToken()
   }
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    delete config.headers['Content-Type']
+  }
   return config
 })
 
@@ -24,6 +27,9 @@ function redirectLogin() {
 }
 
 service.interceptors.response.use(res => {
+  if (res.config && res.config.responseType === 'blob') {
+    return res
+  }
   const body = res.data
   if (body && body.success && body.code === '0000') {
     return body.data

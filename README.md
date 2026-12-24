@@ -61,8 +61,29 @@ MYSQL_PORT=3306 MYSQL_USER=root MYSQL_PASSWORD=root REDIS_PORT=6379 I18N_INTERNA
 ## 接口
 
 - 控制台系统管理接口：`/login`、`/getInfo`、`/getRouters`、`/system/**`、`/monitor/**`（保留用户/角色/菜单/操作日志/登录日志/个人中心）；
-- 国际化管理接口（需登录，与控制台共用令牌）：`/api/v1/admin/**`（命名空间、语言、词条译文、规则、映射、发布/回滚/指针/审计），操作人默认取当前登录用户名，也可用 `X-Operator` 指定；
-- 数据面分发接口（`X-Internal-Token` 校验，匿名可访问）：`/inner/v1/distribution/pointer|manifests/{version}|blobs/{sha256}`。
+- 国际化管理接口（需登录，与控制台共用令牌）：`/api/v1/admin/**`（命名空间、语言、词条译文、规则、映射、发布/回滚/指针/审计、词条导入导出与批量操作、版本差异、缺失词条），按 `i18n:*` 权限串鉴权，操作人默认取当前登录用户名，也可用 `X-Operator` 指定；
+- 数据面分发接口（`X-Internal-Token` 校验，匿名可访问）：`/inner/v1/distribution/pointer|manifests/{version}|blobs/{sha256}`，以及缺失词条上报 `POST /inner/v1/distribution/missing-keys`；
+- 监控端点（匿名可访问，生产请用内网限制）：`/actuator/health`、`/actuator/info`、`/actuator/prometheus`。
+
+## 权限与角色
+
+初始化脚本 `sql/wrench_i18n_console_menu.sql` 预置三个角色（在「系统管理 → 角色管理」中给用户分配）：
+
+| 角色 | 权限范围 |
+|---|---|
+| 国际化管理员 `i18n_admin` | 全部国际化菜单与操作（含应急总闸、导入导出） |
+| 国际化编辑 `i18n_editor` | 查看全部、维护词条/译文/命名空间/语言/映射/规则、发布与回滚，不能操作应急总闸 |
+| 国际化译员 `i18n_translator` | 查看词条/命名空间/语言，维护译文与审校，不能改规则/映射/语言/发布 |
+
+所有配置写操作、导入导出、发布/回滚/应急（含开启原因）均记录审计日志；控制台默认 `require-reviewed=true`，存在未审校译文时发布校验不通过。
+
+生产 profile（`prod`/`production`）启动时会检查：`TOKEN_SECRET` 非默认、`I18N_INTERNAL_TOKEN` 非空、`admin` 密码不是 `admin123`，任一不满足直接拒绝启动。
+
+## 页面能力
+
+- 词条与译文：新增/编辑/废弃、逐条或批量审校、批量废弃、按语言复制译文、CSV/JSON 导出与导入（可勾选覆盖已有）、导出带 BOM 兼容 Excel；
+- 发布与回滚：发布校验、发布备注、回滚、应急总闸（开启须填写原因）、版本内容对比（新增/删除词条、译文变化、规则与映射集变化）；
+- 缺失词条：展示数据面定时上报的缺失 key、语言、累计次数与首末出现时间。
 
 ## 与数据面的关系
 

@@ -7,12 +7,29 @@
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="handleAdd">新增词条</el-button>
+        <el-button type="primary" v-hasPermi="['i18n:key:edit']" @click="handleAdd">新增词条</el-button>
         <el-button @click="getList">刷新</el-button>
+        <el-button v-hasPermi="['i18n:key:list']" @click="handleExport('csv')">导出 CSV</el-button>
+        <el-button v-hasPermi="['i18n:key:list']" @click="handleExport('json')">导出 JSON</el-button>
+        <el-upload v-hasPermi="['i18n:key:import']" style="display: inline-block; margin: 0 8px"
+                   :show-file-list="false" :http-request="handleImport" accept=".csv,.json">
+          <el-button>导入</el-button>
+        </el-upload>
+        <el-checkbox v-model="importOverwrite">覆盖已有</el-checkbox>
+      </el-form-item>
+      <el-form-item>
+        <el-button :disabled="!selectedIds.length" v-hasPermi="['i18n:translation:review']"
+                   @click="handleBatchReview">批量审校</el-button>
+        <el-button :disabled="!selectedIds.length" v-hasPermi="['i18n:translation:edit']"
+                   @click="handleCopyTranslations">复制译文</el-button>
+        <el-button :disabled="!selectedIds.length" v-hasPermi="['i18n:key:edit']"
+                   @click="handleBatchDeprecate">批量废弃</el-button>
+        <span v-if="selectedIds.length" style="margin-left: 8px; color: #909399">已选 {{ selectedIds.length }} 项</span>
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="list" border>
+    <el-table v-loading="loading" :data="list" border @selection-change="handleSelectionChange">
+      <el-table-column type="selection" width="44" />
       <el-table-column label="ID" prop="id" width="70" />
       <el-table-column label="完整 Key" prop="fullKey" min-width="240" show-overflow-tooltip />
       <el-table-column label="类型" prop="keyType" width="110" />
@@ -36,7 +53,8 @@
         <template #default="{ row }">
           <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
           <el-button link type="primary" @click="openTranslations(row)">译文</el-button>
-          <el-button link type="danger" :disabled="row.lifecycle !== 'ACTIVE'" @click="handleDeprecate(row)">废弃</el-button>
+          <el-button link type="danger" :disabled="row.lifecycle !== 'ACTIVE'" v-hasPermi="['i18n:key:edit']"
+                     @click="handleDeprecate(row)">废弃</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -163,9 +181,10 @@
 <script setup name="I18nKey">
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { saveAs } from 'file-saver'
 import {
   listKeys, getKey, saveKey, upsertTranslation, reviewTranslation, deprecateKey,
-  listNamespaces, listLocales
+  listNamespaces, listLocales, exportKeys, importKeys, batchReviewTranslations, batchDeprecateKeys, copyTranslations
 } from '@/api/i18n'
 
 const loading = ref(false)
@@ -183,6 +202,8 @@ const queryParams = ref({ namespace: undefined })
 const form = ref({ translations: [] })
 const currentKeyId = ref(null)
 const transRows = ref([])
+const selectedIds = ref([])
+const importOverwrite = ref(false)
 
 const rules = {
   namespace: [{ required: true, message: '请输入命名空间', trigger: 'change' }],
@@ -307,6 +328,90 @@ function handleDeprecate(row) {
     await deprecateKey(row.id)
     ElMessage.success('已废弃')
     getList()
+  }).catch(() => {})
+}
+
+function handleSelectionChange(rows) {
+  selectedIds.value = (rows || []).map(row => row.id)
+}
+
+function showBatchErrors(title, errors) {
+  if (!errors || !errors.length) return
+  const text = errors.slice(0, 10).join('\n') + (errors.length > 10 ? `\n...共 ${errors.length} 条` : '')
+  ElMessageBox.alert(text, title, { type: 'warning' }).catch(() => {})
+}
+
+async function handleExport(format) {
+  try {
+    const res = await exportKeys({ namespace: queryParams.value.namespace || undefined, format })
+    const blob = res.data instanceof Blob ? res.data : new Blob([res.data])
+    let filename = `i18n-keys-${format === 'json' ? 'export.json' : 'export.csv'}`
+    const disposition = (res.headers && (res.headers['content-disposition'] || res.headers['Content-Disposition'])) || ''
+    const match = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition)
+    if (match && match[1]) filename = decodeURIComponent(match[1].replace(/"/g, ''))
+    saveAs(blob, filename)
+  } catch (e) {
+    // 错误已由拦截器提示
+  }
+}
+
+async function handleImport({ file }) {
+  try {
+    const r = await importKeys(file, importOverwrite.value)
+    const msg = `导入完成：共 ${r.total}，新增 ${r.created}，更新 ${r.updated}，跳过 ${r.skipped}，失败 ${r.failed}`
+    if (r.errors && r.errors.length) {
+      ElMessage.warning(msg)
+      showBatchErrors('导入失败明细', r.errors)
+    } else {
+      ElMessage.success(msg)
+    }
+    await getList()
+  } catch (e) {
+    // 错误已由拦截器提示
+  }
+}
+
+function handleBatchReview() {
+  if (!selectedIds.value.length) return
+  const defaultLocale = locales.value.some(l => l.localeTag === 'en-US')
+    ? 'en-US' : ((locales.value[0] && locales.value[0].localeTag) || 'en-US')
+  ElMessageBox.prompt('请输入要批量审校的语言（如 en-US）', '批量审校', {
+    inputValue: defaultLocale,
+    inputValidator: value => (value && value.trim() ? true : '请输入语言')
+  }).then(async ({ value }) => {
+    const r = await batchReviewTranslations(selectedIds.value, value.trim())
+    ElMessage.success(`审校完成：成功 ${r.success}，失败 ${r.failed}`)
+    showBatchErrors('审校失败明细', r.errors)
+    getList()
+  }).catch(() => {})
+}
+
+function handleBatchDeprecate() {
+  if (!selectedIds.value.length) return
+  ElMessageBox.confirm(`确定废弃选中的 ${selectedIds.value.length} 个词条吗？`, '批量废弃', { type: 'warning' })
+    .then(async () => {
+      const r = await batchDeprecateKeys(selectedIds.value)
+      ElMessage.success(`废弃完成：成功 ${r.success}，失败 ${r.failed}`)
+      showBatchErrors('废弃失败明细', r.errors)
+      getList()
+    }).catch(() => {})
+}
+
+function handleCopyTranslations() {
+  if (!selectedIds.value.length) return
+  ElMessageBox.prompt('源语言（如 zh-CN）', '复制译文 1/2', {
+    inputValue: 'zh-CN',
+    inputValidator: value => (value && value.trim() ? true : '请输入源语言')
+  }).then(({ value: fromLocale }) => {
+    ElMessageBox.prompt('目标语言（如 en-US）', '复制译文 2/2', {
+      inputValue: 'en-US',
+      inputValidator: value => (value && value.trim() ? true : '请输入目标语言')
+    }).then(async ({ value: toLocale }) => {
+      const r = await copyTranslations(selectedIds.value, fromLocale.trim(), toLocale.trim())
+      ElMessage.success(`复制完成：成功 ${r.success}，失败 ${r.failed}`)
+      showBatchErrors('复制失败明细', r.errors)
+      getList()
+    }).catch(() => {})
   }).catch(() => {})
 }
 

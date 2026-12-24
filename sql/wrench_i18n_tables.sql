@@ -185,6 +185,19 @@ CREATE TABLE IF NOT EXISTS `i18n_audit_log`
     KEY `idx_audit_time` (`create_time`)
 ) ENGINE = InnoDB COMMENT = '审计日志';
 
+-- 12. 线上缺失词条统计
+CREATE TABLE IF NOT EXISTS `i18n_missing_key_stat`
+(
+    `namespace`     VARCHAR(64)  NOT NULL COMMENT '命名空间',
+    `key_name`      VARCHAR(191) NOT NULL COMMENT '词条完整 key',
+    `locale`        VARCHAR(32)  NOT NULL COMMENT '请求语言',
+    `missing_count` BIGINT       NOT NULL DEFAULT 0 COMMENT '累计缺失次数',
+    `first_seen`    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '首次出现时间',
+    `last_seen`     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '最近出现时间',
+    PRIMARY KEY (`namespace`, `key_name`, `locale`),
+    KEY `idx_missing_count` (`missing_count`)
+) ENGINE = InnoDB COMMENT = '线上缺失词条统计';
+
 -- ============================================================
 -- 初始化数据
 -- ============================================================

@@ -153,6 +153,19 @@ wrench:
         max-shard-keys: 5000
         max-shard-bytes: 524288
         materialize-fallback: true
-        require-reviewed: false
+        require-reviewed: true
         retention-versions: 5
         retention-days: 7
+
+# Actuator 与 Prometheus 指标（生产通过内网限制访问）
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    tags:
+      application: wrench-i18n-console
