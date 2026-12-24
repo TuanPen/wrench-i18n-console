@@ -69,7 +69,28 @@ MYSQL_PORT=3306 MYSQL_USER=root MYSQL_PASSWORD=root REDIS_PORT=6379 I18N_INTERNA
   java -jar wrench-i18n-console-admin/target/wrench-i18n-console-admin.jar
 ```
 
-组件版本通过根 POM 的 `wrench-i18n.version` 属性管理，生产环境可改为已发布到私服的版本号。
+组件版本通过根 POM 的 `wrench-i18n.version` 属性管理。如果组件已发布到私服，可跳过本地 install，直接使用 `private-repo` profile 拉取（凭据按仓库 id `wrench-releases` / `wrench-snapshots` 配在 `~/.m2/settings.xml`）：
+
+```bash
+mvn -B -Pprivate-repo -Dwrench-i18n.version=1.0.0 \
+  -Dmaven.repo.release.url=https://nexus.example.com/repository/maven-releases/ \
+  -Dmaven.repo.snapshot.url=https://nexus.example.com/repository/maven-snapshots/ \
+  clean package
+```
+
+详细发布与消费说明见组件仓库 `docs/private-maven-repo.md`。
+
+## 测试
+
+`mvn test` 包含基于 Testcontainers 的端到端集成测试 `ConsoleSidecarE2ETest`（位于 `wrench-i18n-console-admin/src/test/java/.../e2e/`）：启动 MySQL 8 + Redis 7 容器与进程内数据面，覆盖 Flyway 空库迁移、登录与角色权限、词条/映射/规则配置、审校门禁、发布与分发（pointer/manifest/blob）、数据面同步与中英文转换、热更新、版本差异、回滚、应急总闸与审计；需要本机 Docker，未安装 Docker 时自动跳过。
+
+```bash
+# 仅运行集成测试（首次会拉取 Testcontainers 依赖）
+mvn -B -pl wrench-i18n-console-admin -am test -Dtest=ConsoleSidecarE2ETest \
+  -DfailIfNoTests=false -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+CI 见 `.github/workflows/ci.yml`（配置私服 Secrets 时自动从私服取组件，否则回退为本地安装组件仓库）；`v*` tag 由 `.github/workflows/release.yml` 构建并推送控制台镜像到 GHCR。
 
 ## 接口
 

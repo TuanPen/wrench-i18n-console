@@ -8,11 +8,17 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      MAVEN_REPO_RELEASE_URL: ${{ secrets.MAVEN_REPO_RELEASE_URL }}
+      MAVEN_REPO_SNAPSHOT_URL: ${{ secrets.MAVEN_REPO_SNAPSHOT_URL }}
+      MAVEN_REPO_USERNAME: ${{ secrets.MAVEN_REPO_USERNAME }}
+      MAVEN_REPO_PASSWORD: ${{ secrets.MAVEN_REPO_PASSWORD }}
     steps:
       - name: Checkout console
         uses: actions/checkout@v4
 
-      - name: Checkout component library
+      - name: Checkout component library (fallback when private repo is not configured)
+        if: env.MAVEN_REPO_RELEASE_URL == ''
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/wrench-i18n
@@ -25,12 +31,41 @@ jobs:
           java-version: '17'
           cache: maven
 
-      - name: Install component libraries
+      - name: Write Maven settings for private repository
+        if: env.MAVEN_REPO_RELEASE_URL != ''
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings-ci.xml <<EOF
+          <settings>
+            <servers>
+              <server>
+                <id>wrench-releases</id>
+                <username>${MAVEN_REPO_USERNAME}</username>
+                <password>${MAVEN_REPO_PASSWORD}</password>
+              </server>
+              <server>
+                <id>wrench-snapshots</id>
+                <username>${MAVEN_REPO_USERNAME}</username>
+                <password>${MAVEN_REPO_PASSWORD}</password>
+              </server>
+            </servers>
+          </settings>
+          EOF
+
+      - name: Install component libraries (local fallback)
+        if: env.MAVEN_REPO_RELEASE_URL == ''
         run: mvn -B -ntp -DskipTests install
         working-directory: wrench-i18n
 
-      - name: Build console backend
-        run: mvn -B -ntp clean package
+      - name: Build and test console backend (Testcontainers E2E)
+        run: |
+          if [ -n "${MAVEN_REPO_RELEASE_URL}" ]; then
+            mvn -B -ntp clean package -s ~/.m2/settings-ci.xml -Pprivate-repo \
+              -Dmaven.repo.release.url="${MAVEN_REPO_RELEASE_URL}" \
+              -Dmaven.repo.snapshot.url="${MAVEN_REPO_SNAPSHOT_URL:-$MAVEN_REPO_RELEASE_URL}"
+          else
+            mvn -B -ntp clean package
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

@@ -41,7 +41,53 @@
         <commons.io.version>2.22.0</commons.io.version>
         <poi.version>6.0.0</poi.version>
         <jwt.version>0.13.0</jwt.version>
+        <!-- 私服地址：使用 -Pprivate-repo 时生效，可通过 -D 覆盖 -->
+        <maven.repo.release.url>http://127.0.0.1:8081/repository/maven-releases/</maven.repo.release.url>
+        <maven.repo.snapshot.url>http://127.0.0.1:8081/repository/maven-snapshots/</maven.repo.snapshot.url>
     </properties>
+
+    <profiles>
+        <!-- 从私服拉取 wrench-i18n 组件依赖：mvn -Pprivate-repo -Dwrench-i18n.version=1.0.0 package -->
+        <profile>
+            <id>private-repo</id>
+            <repositories>
+                <repository>
+                    <id>wrench-releases</id>
+                    <name>Wrench Private Releases</name>
+                    <url>${maven.repo.release.url}</url>
+                    <releases>
+                        <enabled>true</enabled>
+                    </releases>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </repository>
+                <repository>
+                    <id>wrench-snapshots</id>
+                    <name>Wrench Private Snapshots</name>
+                    <url>${maven.repo.snapshot.url}</url>
+                    <releases>
+                        <enabled>false</enabled>
+                    </releases>
+                    <snapshots>
+                        <enabled>true</enabled>
+                    </snapshots>
+                </repository>
+            </repositories>
+            <pluginRepositories>
+                <pluginRepository>
+                    <id>wrench-releases</id>
+                    <url>${maven.repo.release.url}</url>
+                    <releases>
+                        <enabled>true</enabled>
+                    </releases>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </pluginRepository>
+            </pluginRepositories>
+        </profile>
+    </profiles>
 
     <dependencyManagement>
         <dependencies>
