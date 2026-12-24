@@ -1,5 +1,42 @@
 SET NAMES utf8mb4;
 
+-- V2 第一阶段增量：缺失词条统计表、转换模拟样例表、菜单与角色权限更新（可重复执行）
+
+-- 12. 线上缺失词条统计
+CREATE TABLE IF NOT EXISTS `i18n_missing_key_stat`
+(
+    `namespace`     VARCHAR(64)  NOT NULL COMMENT '命名空间',
+    `key_name`      VARCHAR(191) NOT NULL COMMENT '词条完整 key',
+    `locale`        VARCHAR(32)  NOT NULL COMMENT '请求语言',
+    `missing_count` BIGINT       NOT NULL DEFAULT 0 COMMENT '累计缺失次数',
+    `first_seen`    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '首次出现时间',
+    `last_seen`     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '最近出现时间',
+    PRIMARY KEY (`namespace`, `key_name`, `locale`),
+    KEY `idx_missing_count` (`missing_count`)
+) ENGINE = InnoDB COMMENT = '线上缺失词条统计';
+
+-- 13. 转换模拟调试样例
+CREATE TABLE IF NOT EXISTS `i18n_simulate_sample`
+(
+    `id`                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `name`                VARCHAR(100) NOT NULL COMMENT '样例名称',
+    `route`               VARCHAR(255) NOT NULL DEFAULT '' COMMENT '模拟路由',
+    `content_type`        VARCHAR(128) NOT NULL DEFAULT 'application/json' COMMENT '响应内容类型',
+    `locale`              VARCHAR(32)  NULL COMMENT '显式语言',
+    `accept_language`     VARCHAR(128) NULL COMMENT 'Accept-Language',
+    `user_locale`         VARCHAR(32)  NULL COMMENT '用户偏好语言',
+    `cookie_locale`       VARCHAR(32)  NULL COMMENT 'Cookie 语言',
+    `route_default_locale` VARCHAR(32) NULL COMMENT '路由默认语言',
+    `opt_out`             TINYINT      NOT NULL DEFAULT 0 COMMENT '是否跳过转换',
+    `body`                MEDIUMTEXT   NOT NULL COMMENT '示例响应体',
+    `created_by`          VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '创建人',
+    `create_time`         DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
+    PRIMARY KEY (`id`)
+) ENGINE = InnoDB COMMENT = '转换模拟调试样例';
+
+
+SET NAMES utf8mb4;
+
 -- ============================================================
 -- Wrench i18n 控制台菜单清理与初始化（基于控制台 sys_menu）
 -- 前置：已执行 console_base.sql

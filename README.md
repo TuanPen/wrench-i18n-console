@@ -1,6 +1,6 @@
 # Wrench i18n 控制台（独立项目）
 
-独立的国际化管理控制台（前端 + 后端 + 控制台初始化 SQL），通过 Maven 依赖引入 `wrench-i18n` 组件核心库（`wrench-i18n-types/domain/api/case/infrastructure/trigger`），在控制台进程内运行管理 API、发布/回滚与快照分发。组件仓库 `D:/IdeaProjects/wrench-i18n` 保持纯组件，不包含本控制台代码。
+独立的国际化管理控制台（前端 + 后端 + Flyway 数据库迁移脚本），通过 Maven 依赖引入 `wrench-i18n` 组件核心库（`wrench-i18n-types/domain/api/case/infrastructure/trigger`），在控制台进程内运行管理 API、发布/回滚与快照分发。组件仓库 `D:/IdeaProjects/wrench-i18n` 保持纯组件，不包含本控制台代码。
 
 ## 模块
 
@@ -29,21 +29,29 @@
 | `I18N_SIMULATE_RETRY_BACKOFF_MS` | `100` | 转换模拟重试退避基数（第 n 次等待 n × backoff） |
 | `I18N_DISTRIBUTION_TYPE` | `local` | 分发产物存储：`local` 或 `s3`（MinIO/S3 兼容） |
 | `I18N_DISTRIBUTION_DIR` | `./data/distribution` | local 模式产物目录 |
+| `I18N_DISTRIBUTION_STRICT` | `false` | `true` 时 `local` 模式拒绝启动（多实例部署强制 s3/共享卷）；默认 local 启动会打印单实例警告 |
+| `FLYWAY_ENABLED` | `true` | 是否启动时自动执行数据库迁移（`classpath:db/migration`） |
 | `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` / `MINIO_BUCKET` / `MINIO_REGION` | `http://127.0.0.1:9000` / `minioadmin` / `minioadmin` / `wrench-i18n` / `us-east-1` | s3 模式参数 |
 | `TOKEN_SECRET` | `abcdefghijklmnopqrstuvwxyz` | JWT 密钥，生产必须替换 |
 | `REDIS_*`、`WRENCH_UPLOAD_DIR` | 见 `application.yml` | 上传目录默认 `./data/uploadPath` |
 
 ## 初始化数据库
 
-```bash
-mysql -uroot -p wrench_i18n_console < sql/console_base.sql        # 控制台基础表与数据
-mysql -uroot -p wrench_i18n_console < sql/wrench_i18n_tables.sql  # 国际化 11 张表 + 默认种子
-mysql -uroot -p wrench_i18n_console < sql/wrench_i18n_console_menu.sql # 清理旧菜单 + 新增国际化管理菜单
+数据库结构由 **Flyway** 统一维护，唯一维护源为 `wrench-i18n-console-admin/src/main/resources/db/migration`：
+
+- `V1__baseline.sql`：控制台基础表 + 国际化 13 张表 + 初始菜单/角色（空库首次启动自动执行）；
+- `V2__phase1_improvements.sql`：缺失词条统计表、转换模拟样例表、菜单与角色权限更新（可重复执行）；
+- 后续表结构变更只需新增 `V{n}__xxx.sql`，不要直接改已发布的迁移。
+
+迁移规则：空库启动自动执行 V1→最新；已有库（无 `flyway_schema_history`）自动 baseline 到 V1 后执行增量，不会重跑 `V1` 中的建表/删表语句。启动前只需保证 MySQL 存在空库 `wrench_i18n_console`：
+
+```sql
+CREATE DATABASE IF NOT EXISTS wrench_i18n_console DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 ```
 
 如需临时关闭登录验证码（仅测试环境）：`update sys_config set config_value='false' where config_key='sys.account.captchaEnabled';`
 
-默认管理员账号 `admin / admin123`（来自初始化脚本）。
+默认管理员账号 `admin / admin123`（来自 V1 基线数据）。
 
 ## 构建与启动
 
@@ -72,7 +80,7 @@ MYSQL_PORT=3306 MYSQL_USER=root MYSQL_PASSWORD=root REDIS_PORT=6379 I18N_INTERNA
 
 ## 权限与角色
 
-初始化脚本 `sql/wrench_i18n_console_menu.sql` 预置三个角色（在「系统管理 → 角色管理」中给用户分配）：
+数据库迁移脚本 `db/migration/V2__phase1_improvements.sql` 预置三个角色（在「系统管理 → 角色管理」中给用户分配）：
 
 | 角色 | 权限范围 |
 |---|---|

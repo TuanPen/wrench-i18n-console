@@ -40,7 +40,4 @@ npm run build:prod
 - 国际化管理接口：`/api/v1/admin/**`；
 - 数据面分发接口：`/inner/v1/distribution/**`。
 
-首次使用需导入（脚本在本项目根目录 `sql/`，说明见项目根目录 `README.md`）：
-1. 控制台库表与菜单（`sql/console_base.sql`）；
-2. 国际化表结构（`sql/wrench_i18n_tables.sql`）；
-3. 控制台菜单（`sql/wrench_i18n_console_menu.sql`）。
+首次使用无需手工导入 SQL：保证 MySQL 存在 `wrench_i18n_console` 空库后启动控制台后端，Flyway 会自动执行 `wrench-i18n-console-admin/src/main/resources/db/migration` 下的 V1 基线（控制台表 + 国际化表 + 菜单/角色）及后续增量迁移，详见项目根目录 `README.md`。

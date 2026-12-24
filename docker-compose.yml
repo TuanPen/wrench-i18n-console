@@ -1,4 +1,5 @@
-# 控制台本地依赖：MySQL 8（初始化控制台 + 国际化表 + 菜单）与 Redis（登录令牌）。
+# 控制台本地依赖：MySQL 8 与 Redis（登录令牌）。
+# 表结构与初始数据由控制台启动时 Flyway 自动迁移（classpath:db/migration），无需挂载 SQL。
 services:
   mysql:
     image: mysql:8.0
@@ -14,9 +15,6 @@ services:
       - --collation-server=utf8mb4_0900_ai_ci
     volumes:
       - ./data/mysql:/var/lib/mysql
-      - ./sql/console_base.sql:/docker-entrypoint-initdb.d/01-console-base.sql:ro
-      - ./sql/wrench_i18n_tables.sql:/docker-entrypoint-initdb.d/02-i18n-tables.sql:ro
-      - ./sql/wrench_i18n_console_menu.sql:/docker-entrypoint-initdb.d/03-i18n-menu.sql:ro
 
   redis:
     image: redis:7-alpine

@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout console
+        uses: actions/checkout@v4
+
+      - name: Checkout component library
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/wrench-i18n
+          path: wrench-i18n
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Install component libraries
+        run: mvn -B -ntp -DskipTests install
+        working-directory: wrench-i18n
+
+      - name: Build console backend
+        run: mvn -B -ntp clean package
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: wrench-i18n-console-web/package-lock.json
+
+      - name: Build console frontend
+        run: |
+          npm ci
+          npm run build:prod
+        working-directory: wrench-i18n-console-web
+
+      - name: Build console image
+        run: |
+          cat > Dockerfile.ci <<'EOF'
+          FROM eclipse-temurin:17-jre
+          WORKDIR /app
+          COPY wrench-i18n-console-admin/target/wrench-i18n-console-admin.jar /app/app.jar
+          EXPOSE 8080
+          ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+          EOF
+          docker build -f Dockerfile.ci -t wrench-i18n-console:ci .

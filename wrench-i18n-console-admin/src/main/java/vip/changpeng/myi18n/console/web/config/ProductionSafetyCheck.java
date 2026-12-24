@@ -29,18 +29,29 @@ public class ProductionSafetyCheck implements ApplicationRunner {
     private final DataSource dataSource;
     private final String tokenSecret;
     private final String internalToken;
+    private final String distributionType;
+    private final String distributionLocalDir;
+    private final boolean distributionStrict;
 
     public ProductionSafetyCheck(Environment environment, DataSource dataSource,
                                  @Value("${token.secret:}") String tokenSecret,
-                                 @Value("${wrench.i18n.control.internal-token:}") String internalToken) {
+                                 @Value("${wrench.i18n.control.internal-token:}") String internalToken,
+                                 @Value("${wrench.i18n.control.distribution.type:local}") String distributionType,
+                                 @Value("${wrench.i18n.control.distribution.local-dir:./data/distribution}")
+                                 String distributionLocalDir,
+                                 @Value("${wrench.i18n.control.distribution.strict:false}") boolean distributionStrict) {
         this.environment = environment;
         this.dataSource = dataSource;
         this.tokenSecret = tokenSecret;
         this.internalToken = internalToken;
+        this.distributionType = distributionType;
+        this.distributionLocalDir = distributionLocalDir;
+        this.distributionStrict = distributionStrict;
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        checkDistributionStorage();
         boolean production = environment.acceptsProfiles(Profiles.of("prod", "production"));
         boolean weakSecret = tokenSecret == null || tokenSecret.isBlank()
                 || DEFAULT_TOKEN_SECRET.equals(tokenSecret.trim());
@@ -68,6 +79,20 @@ public class ProductionSafetyCheck implements ApplicationRunner {
         if (defaultAdminPassword) {
             log.warn("admin 仍使用默认密码，生产环境启动将被拦截");
         }
+    }
+
+    private void checkDistributionStorage() {
+        boolean local = distributionType == null || distributionType.isBlank()
+                || "local".equalsIgnoreCase(distributionType.trim());
+        if (!local) {
+            return;
+        }
+        String message = "分发存储为 local（" + distributionLocalDir
+                + "）：仅适用于单实例控制台或所有实例共享同一目录；多实例部署请改用 s3（MinIO/S3）";
+        if (distributionStrict) {
+            throw new IllegalStateException(message + "；已开启 I18N_DISTRIBUTION_STRICT 拦截");
+        }
+        log.warn("{}", message);
     }
 
     private boolean hasDefaultAdminPassword() {
