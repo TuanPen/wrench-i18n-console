@@ -217,6 +217,16 @@ class ConsoleSidecarE2ETest {
             JsonNode status = readJson(rawGet(sidecarUrl + "/inner/v1/status"));
             assertTrue(status.path("ready").asBoolean(), "数据面快照未就绪：" + status);
             assertEquals(1, status.path("version").asInt());
+            int expectedPreload = 0;
+            for (JsonNode shard : manifest1.path("shards")) {
+                if ("order".equals(shard.path("namespace").asText())
+                        && "en-US".equals(shard.path("locale").asText())) {
+                    expectedPreload++;
+                }
+            }
+            assertTrue(expectedPreload > 0, "清单缺少 order/en-US 分片：" + manifest1);
+            assertEquals(expectedPreload, status.path("loadedShardCount").asInt(),
+                    "启动预热应按配置加载对应分片：" + status);
 
             TransformResult en = transform(sidecarUrl, "en-US", false);
             assertEquals("hit", en.verdict);
@@ -442,6 +452,8 @@ class ConsoleSidecarE2ETest {
                         "--wrench.i18n.sidecar.distribution.base-url=" + consoleUrl,
                         "--wrench.i18n.sidecar.distribution.connect-timeout-ms=1000",
                         "--wrench.i18n.sidecar.distribution.read-timeout-ms=5000",
+                        "--wrench.i18n.sidecar.index.preload-namespaces=order",
+                        "--wrench.i18n.sidecar.index.preload-locales=en-US",
                         "--wrench.i18n.sidecar.poll.enabled=false",
                         "--wrench.i18n.sidecar.missing-report.enabled=false",
                         "--wrench.i18n.sidecar.proxy.enabled=false",
