@@ -14,7 +14,7 @@
           <div class="label">应急总闸</div>
           <div class="value">
             <el-tag :type="pointer.emergencyDisabled ? 'danger' : 'success'">
-              {{ pointer.emergencyDisabled ? '已开启（数据面全部跳过转换）' : '正常' }}
+              {{ pointer.emergencyDisabled ? '已开启（统一按默认语言 en-US 渲染）' : '正常' }}
             </el-tag>
           </div>
         </div>
@@ -148,7 +148,7 @@ function toggleEmergency() {
   const target = !pointer.value.emergencyDisabled
   const action = target ? '开启' : '关闭'
   ElMessageBox.confirm(target
-    ? '开启后数据面会跳过全部翻译，直接返回原文；确定开启应急总闸吗？'
+    ? '开启后数据面会忽略请求语言与规则，统一按默认语言 en-US 渲染（不返回原始标记）；确定开启应急总闸吗？'
     : '确定关闭应急总闸并恢复正常翻译吗？', '应急总闸', { type: 'warning' }).then(async () => {
     if (target) {
       await emergencyDisable()

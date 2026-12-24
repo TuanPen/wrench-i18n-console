@@ -13,7 +13,7 @@
           <div class="stat-label">应急总闸</div>
           <div class="stat-value">
             <el-tag :type="pointer.emergencyDisabled ? 'danger' : 'success'" size="large">
-              {{ pointer.emergencyDisabled ? '已开启（全部跳过转换）' : '正常' }}
+              {{ pointer.emergencyDisabled ? '已开启（按默认语言 en-US 渲染）' : '正常' }}
             </el-tag>
           </div>
           <div class="stat-sub">更新人：{{ pointer.updatedBy || '-' }} {{ formatTime(pointer.updateTime) }}</div>

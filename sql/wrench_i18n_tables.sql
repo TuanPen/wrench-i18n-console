@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS `i18n_active_pointer`
     `scope`              VARCHAR(64) NOT NULL DEFAULT 'default' COMMENT '作用域，默认 default',
     `active_version`     BIGINT      NOT NULL DEFAULT 0 COMMENT '当前生效版本，0 表示尚无可用快照',
     `previous_version`   BIGINT      NULL COMMENT '上一个生效版本，用于回滚',
-    `emergency_disabled` TINYINT     NOT NULL DEFAULT 0 COMMENT '应急总闸：1=数据面全部跳过转换',
+    `emergency_disabled` TINYINT     NOT NULL DEFAULT 0 COMMENT '应急总闸：1=数据面按默认语言（en-US）渲染，不返回原始标记',
     `row_version`        INT         NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     `updated_by`         VARCHAR(64) NOT NULL DEFAULT '' COMMENT '最后修改人',
     `update_time`        DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
