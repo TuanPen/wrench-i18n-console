@@ -22,6 +22,8 @@
 | `MYSQL_USER` / `MYSQL_PASSWORD` | `root` / `root` | 数据库账号 |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / 空 | 登录令牌与缓存 |
 | `I18N_INTERNAL_TOKEN` | 空 | 数据面分发接口 `X-Internal-Token` 校验令牌 |
+| `I18N_SIDECAR_URL` | `http://127.0.0.1:18080` | 控制台「转换模拟器」调用的数据面地址（`wrench.i18n.control.simulate.sidecar-url`） |
+| `I18N_SIMULATE_TIMEOUT_MS` | `3000` | 转换模拟调用数据面超时（毫秒） |
 | `I18N_DISTRIBUTION_TYPE` | `local` | 分发产物存储：`local` 或 `s3`（MinIO/S3 兼容） |
 | `I18N_DISTRIBUTION_DIR` | `./data/distribution` | local 模式产物目录 |
 | `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` / `MINIO_BUCKET` / `MINIO_REGION` | `http://127.0.0.1:9000` / `minioadmin` / `minioadmin` / `wrench-i18n` / `us-east-1` | s3 模式参数 |
@@ -61,7 +63,7 @@ MYSQL_PORT=3306 MYSQL_USER=root MYSQL_PASSWORD=root REDIS_PORT=6379 I18N_INTERNA
 ## 接口
 
 - 控制台系统管理接口：`/login`、`/getInfo`、`/getRouters`、`/system/**`、`/monitor/**`（保留用户/角色/菜单/操作日志/登录日志/个人中心）；
-- 国际化管理接口（需登录，与控制台共用令牌）：`/api/v1/admin/**`（命名空间、语言、词条译文、规则、映射、发布/回滚/指针/审计、词条导入导出与批量操作、版本差异、缺失词条），按 `i18n:*` 权限串鉴权，操作人默认取当前登录用户名，也可用 `X-Operator` 指定；
+- 国际化管理接口（需登录，与控制台共用令牌）：`/api/v1/admin/**`（命名空间、语言、词条译文、规则、映射、发布/回滚/指针/审计、词条导入导出与批量操作、版本差异、缺失词条、转换模拟器 `/simulate` 与 `/simulate/samples`），按 `i18n:*` 权限串鉴权，操作人默认取当前登录用户名，也可用 `X-Operator` 指定；转换模拟由控制台后端调用数据面的 `POST /inner/v1/simulate`（地址 `I18N_SIDECAR_URL`），需数据面配套升级；
 - 数据面分发接口（`X-Internal-Token` 校验，匿名可访问）：`/inner/v1/distribution/pointer|manifests/{version}|blobs/{sha256}`，以及缺失词条上报 `POST /inner/v1/distribution/missing-keys`；
 - 监控端点（匿名可访问，生产请用内网限制）：`/actuator/health`、`/actuator/info`、`/actuator/prometheus`。
 
