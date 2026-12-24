@@ -3,12 +3,14 @@ package vip.changpeng.myi18n.console;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * 启动程序
  * 
  * @author wrench
  */
+@EnableScheduling
 @SpringBootApplication(
         scanBasePackages = {
                 "vip.changpeng.myi18n.console",

@@ -180,6 +180,7 @@
 
 <script setup name="I18nKey">
 import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { saveAs } from 'file-saver'
 import {
@@ -204,6 +205,7 @@ const currentKeyId = ref(null)
 const transRows = ref([])
 const selectedIds = ref([])
 const importOverwrite = ref(false)
+const route = useRoute()
 
 const rules = {
   namespace: [{ required: true, message: '请输入命名空间', trigger: 'change' }],
@@ -235,12 +237,12 @@ function addTranslationRow() {
   form.value.translations.push({ locale: '', value: '', format: 'PLAIN' })
 }
 
-function handleAdd() {
+function handleAdd(preset = {}) {
   isEdit.value = false
-  editTitle.value = '新增词条'
+  editTitle.value = preset.name ? '新增词条（来自缺失词条补录）' : '新增词条'
   form.value = {
-    namespace: queryParams.value.namespace || (namespaces.value[0] && namespaces.value[0].namespace) || '',
-    module: '', name: '', keyType: 'UI', description: '', context: '', maxLength: 0,
+    namespace: preset.namespace || queryParams.value.namespace || (namespaces.value[0] && namespaces.value[0].namespace) || '',
+    module: preset.module || '', name: preset.name || '', keyType: 'UI', description: '', context: '', maxLength: 0,
     translations: [{ locale: (locales.value[0] && locales.value[0].localeTag) || 'zh-CN', value: '', format: 'PLAIN' }]
   }
   editOpen.value = true
@@ -415,8 +417,15 @@ function handleCopyTranslations() {
   }).catch(() => {})
 }
 
-onMounted(() => {
-  loadMeta()
+onMounted(async () => {
+  await loadMeta()
   getList()
+  if (route.query.action === 'add') {
+    handleAdd({
+      namespace: route.query.namespace ? String(route.query.namespace) : '',
+      module: route.query.module ? String(route.query.module) : '',
+      name: route.query.name ? String(route.query.name) : ''
+    })
+  }
 })
 </script>

@@ -20,6 +20,11 @@
       <el-table-column label="累计次数" prop="missingCount" width="110" sortable />
       <el-table-column label="首次出现" prop="firstSeen" width="180" />
       <el-table-column label="最近出现" prop="lastSeen" width="180" />
+      <el-table-column label="操作" width="120" fixed="right">
+        <template #default="{ row }">
+          <el-button link type="primary" v-hasPermi="['i18n:key:edit']" @click="handleAddKey(row)">补录词条</el-button>
+        </template>
+      </el-table-column>
     </el-table>
     <el-empty v-if="!loading && !list.length" description="暂无缺失词条数据" />
   </div>
@@ -27,7 +32,10 @@
 
 <script setup name="I18nMissing">
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { listMissingKeys } from '@/api/i18n'
+
+const router = useRouter()
 
 const loading = ref(false)
 const list = ref([])
@@ -43,6 +51,16 @@ async function getList() {
   } finally {
     loading.value = false
   }
+}
+
+function handleAddKey(row) {
+  const namespace = row.namespace || ''
+  const fullKey = row.key || ''
+  let rest = fullKey.startsWith(namespace + '.') ? fullKey.slice(namespace.length + 1) : fullKey
+  const dot = rest.indexOf('.')
+  const module = dot > 0 ? rest.slice(0, dot) : ''
+  const name = dot > 0 ? rest.slice(dot + 1) : rest
+  router.push({ path: '/i18n/keys', query: { action: 'add', namespace, module, name } })
 }
 
 onMounted(getList)

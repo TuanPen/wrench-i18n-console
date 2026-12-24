@@ -12,6 +12,11 @@ console:
   addressEnabled: false
   # 验证码类型 math 数字计算 char 字符验证
   captchaType: math
+  # 维护任务：定时发布、应急总闸到期自动恢复
+  maintenance:
+    enabled: ${CONSOLE_MAINTENANCE_ENABLED:true}
+    interval-ms: ${CONSOLE_MAINTENANCE_INTERVAL_MS:10000}
+    initial-delay-ms: ${CONSOLE_MAINTENANCE_INITIAL_DELAY_MS:15000}
 
 # 开发环境配置
 server:
@@ -170,6 +175,7 @@ wrench:
         max-shard-bytes: 524288
         materialize-fallback: true
         require-reviewed: true
+        require-approval: ${I18N_REQUIRE_APPROVAL:false}   # true 时发布必须携带已通过的审批单 approvalId
         retention-versions: 5
         retention-days: 7
 

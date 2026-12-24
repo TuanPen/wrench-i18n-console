@@ -40,6 +40,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -59,7 +60,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         properties = {
                 "logging.level.vip.changpeng.myi18n.console=warn",
                 "logging.level.vip.changpeng.myi18n=warn",
-                "logging.level.org.springframework=warn"
+                "logging.level.org.springframework=warn",
+                "wrench.i18n.control.release.require-approval=true",
+                "console.maintenance.enabled=true",
+                "console.maintenance.interval-ms=1000",
+                "console.maintenance.initial-delay-ms=1000"
         })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ConsoleSidecarE2ETest {
@@ -119,6 +124,7 @@ class ConsoleSidecarE2ETest {
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     private String adminToken;
+    private String editorToken;
     private String translatorToken;
 
     @Test
@@ -131,7 +137,11 @@ class ConsoleSidecarE2ETest {
 
         // 2. 测试环境关闭验证码，避免依赖图形验证码
         disableCaptcha();
+        createUser("editor_e2e", 101, "编辑E2E");
+        createUser("translator_e2e", 102, "译员E2E");
         adminToken = login("admin", "admin123");
+        editorToken = login("editor_e2e", "admin123");
+        translatorToken = login("translator_e2e", "admin123");
         assertTrue(adminToken.length() > 10);
 
         // 3. 未登录访问管理接口被拒绝
@@ -191,9 +201,36 @@ class ConsoleSidecarE2ETest {
         JsonNode reportAfter = data(admin(HttpMethod.POST, "/releases/validate", null));
         assertTrue(reportAfter.path("passed").asBoolean(), "审校后发布校验应通过：" + reportAfter);
 
+        // 5.1 草稿对比：生效版本为空时，列出草稿新增词条/映射集/规则
+        JsonNode draftBefore = data(admin(HttpMethod.GET, "/releases/draft-diff", null));
+        assertTrue(draftBefore.path("draft").asBoolean());
+        assertTrue(draftBefore.path("addedKeys").toString().contains("order.items.summary"), draftBefore.toString());
+        assertTrue(draftBefore.path("addedMappingSets").toString().contains("order-status"), draftBefore.toString());
+        assertTrue(draftBefore.path("rulesChanged").asBoolean());
+
+        // 5.2 发布审批：默认开启开关，未传审批单发布失败；编辑提交→管理员审批→管理员发布
+        JsonNode missingApproval = admin(HttpMethod.POST, "/releases/publish?note=no-approval", null);
+        assertFalse(missingApproval.path("success").asBoolean(), "开启审批后未传审批单应失败");
+        JsonNode approval1 = data(adminAs(editorToken, HttpMethod.POST, "/releases/approvals?note=v1-approval", null));
+        long approval1Id = approval1.path("id").asLong();
+        assertEquals("PENDING", approval1.path("status").asText());
+        JsonNode editorApprove = adminAs(editorToken, HttpMethod.POST,
+                "/releases/approvals/" + approval1Id + "/approve", null);
+        assertFalse(editorApprove.path("success").asBoolean(), "编辑无审批权限");
+        assertEquals("4003", editorApprove.path("code").asText());
+        JsonNode approved1 = data(admin(HttpMethod.POST,
+                "/releases/approvals/" + approval1Id + "/approve?note=ok", null));
+        assertEquals("APPROVED", approved1.path("status").asText());
+
         // 6. 发布 v1 并验证分发接口（pointer → manifest → blob）
-        JsonNode release1 = data(admin(HttpMethod.POST, "/releases/publish?note=e2e-v1", null));
+        JsonNode release1 = data(admin(HttpMethod.POST,
+                "/releases/publish?note=e2e-v1&approvalId=" + approval1Id, null));
         assertEquals(1, release1.path("version").asInt());
+        JsonNode draftAfterPublish = data(admin(HttpMethod.GET, "/releases/draft-diff", null));
+        assertTrue(draftAfterPublish.path("addedKeys").isEmpty(), draftAfterPublish.toString());
+        assertTrue(draftAfterPublish.path("removedKeys").isEmpty(), draftAfterPublish.toString());
+        assertTrue(draftAfterPublish.path("translationChanges").isEmpty(), draftAfterPublish.toString());
+        assertFalse(draftAfterPublish.path("rulesChanged").asBoolean());
 
         JsonNode pointer = distributionJson("/inner/v1/distribution/pointer");
         assertEquals(1, pointer.path("activeVersion").asInt());
@@ -242,11 +279,33 @@ class ConsoleSidecarE2ETest {
             assertTrue(zh.body.contains("共 3 件商品"), zh.body);
             assertTrue(zh.body.contains("已支付"), zh.body);
 
-            // 8. 热更新：修改译文 → 审校 → 发布 v2 → 数据面同步后立即生效
+            // 8. 热更新：修改译文 → 审校 → 草稿对比可见变化 → 审批定时发布 v2
             assertSuccess(admin(HttpMethod.PUT, "/keys/" + cancelId + "/translations/en-US",
                     Map.of("value", "Cancel order now", "format", "PLAIN")));
             assertSuccess(admin(HttpMethod.POST, "/keys/" + cancelId + "/translations/en-US/review", null));
-            JsonNode release2 = data(admin(HttpMethod.POST, "/releases/publish?note=e2e-v2", null));
+            JsonNode draftChange = data(admin(HttpMethod.GET, "/releases/draft-diff", null));
+            assertTrue(draftChange.path("translationChanges").toString().contains("Cancel order now"),
+                    draftChange.toString());
+
+            String publishAt = LocalDateTime.now().plusSeconds(2).withNano(0).toString();
+            JsonNode approval2 = data(adminAs(editorToken, HttpMethod.POST,
+                    "/releases/approvals?note=v2-scheduled&publishAt=" + publishAt, null));
+            long approval2Id = approval2.path("id").asLong();
+            JsonNode approved2 = data(admin(HttpMethod.POST,
+                    "/releases/approvals/" + approval2Id + "/approve?note=ok", null));
+            assertEquals("SCHEDULED", approved2.path("scheduleStatus").asText());
+
+            int versionAfterSchedule = 0;
+            for (int i = 0; i < 20; i++) {
+                JsonNode p = data(admin(HttpMethod.GET, "/pointer", null));
+                versionAfterSchedule = p.path("activeVersion").asInt();
+                if (versionAfterSchedule == 2) {
+                    break;
+                }
+                Thread.sleep(500);
+            }
+            assertEquals(2, versionAfterSchedule, "定时发布未在预期时间内执行");
+            JsonNode release2 = data(admin(HttpMethod.GET, "/releases/2", null));
             assertEquals(2, release2.path("version").asInt());
 
             JsonNode diff = data(admin(HttpMethod.GET, "/releases/diff?from=1&to=2", null));
@@ -257,21 +316,24 @@ class ConsoleSidecarE2ETest {
             assertEquals(2, enV2.version);
             assertTrue(enV2.body.contains("Cancel order now"), enV2.body);
 
-            // 9. 回滚到 v1
-            assertSuccess(admin(HttpMethod.POST, "/releases/1/rollback", null));
+            // 9. 回滚到 v1（记录回滚原因）
+            assertSuccess(admin(HttpMethod.POST, "/releases/1/rollback?reason=e2e-rollback", null));
             sidecar.getBean(ISnapshotCase.class).refresh();
             TransformResult enRollback = transform(sidecarUrl, "en-US", false);
             assertEquals(1, enRollback.version);
             assertTrue(enRollback.body.contains("Cancel order"), enRollback.body);
             assertFalse(enRollback.body.contains("Cancel order now"), enRollback.body);
 
-            // 10. 应急总闸：原因必填；开启后统一按 en-US 渲染且不泄露原始标记
+            // 10. 应急总闸：原因必填、到期时间落库、开启后统一按 en-US 渲染且不泄露原始标记
             JsonNode noReason = admin(HttpMethod.POST, "/pointer/emergency-disable", null);
             assertFalse(noReason.path("success").asBoolean(), "应急开启必须填写原因");
-            assertSuccess(admin(HttpMethod.POST, "/pointer/emergency-disable?reason=e2e-drill", null));
+            assertSuccess(admin(HttpMethod.POST,
+                    "/pointer/emergency-disable?reason=e2e-drill&until=2099-01-01T00:00:00", null));
 
             JsonNode pointerEmergency = data(admin(HttpMethod.GET, "/pointer", null));
             assertTrue(pointerEmergency.path("emergencyDisabled").asBoolean());
+            assertEquals("e2e-drill", pointerEmergency.path("emergencyReason").asText());
+            assertFalse(pointerEmergency.path("emergencyUntil").isNull());
 
             sidecar.getBean(ISnapshotCase.class).refresh();
             TransformResult emergencyZh = transform(sidecarUrl, "zh-CN", false);
@@ -285,20 +347,40 @@ class ConsoleSidecarE2ETest {
             TransformResult restored = transform(sidecarUrl, "zh-CN", false);
             assertTrue(restored.body.contains("取消订单"), restored.body);
 
-            // 11. 审计记录覆盖发布、回滚、应急操作
+            // 10.1 应急总闸到期自动恢复：until 到点后由控制台维护任务自动关闭总闸
+            String untilAuto = LocalDateTime.now().plusSeconds(2).withNano(0).toString();
+            assertSuccess(admin(HttpMethod.POST,
+                    "/pointer/emergency-disable?reason=e2e-auto&until=" + untilAuto, null));
+            sidecar.getBean(ISnapshotCase.class).refresh();
+            assertEquals("en-US", transform(sidecarUrl, "zh-CN", false).locale);
+            boolean autoRecovered = false;
+            for (int i = 0; i < 20; i++) {
+                JsonNode p = data(admin(HttpMethod.GET, "/pointer", null));
+                if (!p.path("emergencyDisabled").asBoolean()) {
+                    autoRecovered = true;
+                    break;
+                }
+                Thread.sleep(500);
+            }
+            assertTrue(autoRecovered, "应急总闸未在到期后自动恢复");
+            sidecar.getBean(ISnapshotCase.class).refresh();
+            assertTrue(transform(sidecarUrl, "zh-CN", false).body.contains("取消订单"));
+
+            // 11. 审计记录覆盖发布、回滚、审批、定时发布与应急操作
             JsonNode audits = data(admin(HttpMethod.GET, "/audits?limit=100", null));
             String auditText = audits.toString();
             assertTrue(auditText.contains("PUBLISH"), auditText);
             assertTrue(auditText.contains("ROLLBACK"), auditText);
+            assertTrue(auditText.contains("e2e-rollback"), auditText);
             assertTrue(auditText.contains("EMERGENCY_DISABLE"), auditText);
+            assertTrue(auditText.contains("EMERGENCY_AUTO_ENABLE"), auditText);
+            assertTrue(auditText.contains("APPROVAL_APPROVE"), auditText);
             assertTrue(auditText.contains("e2e-drill"), auditText);
         } finally {
             sidecar.close();
         }
 
         // 12. 角色权限：译员可查看词条，不能改规则或操作应急总闸
-        createTranslatorUser();
-        translatorToken = login("translator_e2e", "admin123");
         assertSuccess(adminAs(translatorToken, HttpMethod.GET, "/keys?namespace=order", null));
         JsonNode deniedRule = adminAs(translatorToken, HttpMethod.PUT, "/rules", Map.of(
                 "scope", "default", "rules", List.of(Map.of("name", "denied"))));
@@ -321,17 +403,18 @@ class ConsoleSidecarE2ETest {
         configService.resetConfigCache();
     }
 
-    private void createTranslatorUser() throws Exception {
+    private void createUser(String username, long roleId, String nickName) throws Exception {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
             statement.executeUpdate(
                     "insert into sys_user (dept_id, user_name, nick_name, user_type, email, phonenumber, sex, avatar,"
                             + " password, status, del_flag, create_by, create_time, remark)"
-                            + " select dept_id, 'translator_e2e', '译员E2E', user_type, email, phonenumber, sex, avatar,"
-                            + " password, '0', '0', 'admin', now(), 'e2e' from sys_user where user_name='admin'");
+                            + " select dept_id, '" + username + "', '" + nickName + "', user_type, email, phonenumber,"
+                            + " sex, avatar, password, '0', '0', 'admin', now(), 'e2e'"
+                            + " from sys_user where user_name='admin'");
             statement.executeUpdate(
                     "insert into sys_user_role (user_id, role_id)"
-                            + " select user_id, 102 from sys_user where user_name='translator_e2e'");
+                            + " select user_id, " + roleId + " from sys_user where user_name='" + username + "'");
         }
     }
 
@@ -373,7 +456,6 @@ class ConsoleSidecarE2ETest {
         if (token != null) {
             headers.setBearerAuth(token);
         }
-        headers.set("X-Operator", "e2e");
         HttpEntity<Object> entity = new HttpEntity<>(body, headers);
         ResponseEntity<String> response = restTemplate.exchange(
                 "/api/v1/admin" + path, method, entity, String.class);

@@ -55,14 +55,14 @@ export function deleteMappingSet(id) {
 export function validateRelease() {
   return request({ url: `${BASE}/releases/validate`, method: 'post' })
 }
-export function publishRelease(note) {
-  return request({ url: `${BASE}/releases/publish`, method: 'post', params: { note } })
+export function publishRelease(note, approvalId) {
+  return request({ url: `${BASE}/releases/publish`, method: 'post', params: { note, approvalId } })
 }
 export function listReleases() {
   return request({ url: `${BASE}/releases`, method: 'get' })
 }
-export function rollbackRelease(version) {
-  return request({ url: `${BASE}/releases/${version}/rollback`, method: 'post' })
+export function rollbackRelease(version, reason) {
+  return request({ url: `${BASE}/releases/${version}/rollback`, method: 'post', params: { reason } })
 }
 export function getPointer() {
   return request({ url: `${BASE}/pointer`, method: 'get' })
@@ -70,8 +70,29 @@ export function getPointer() {
 export function getReleaseDiff(from, to) {
   return request({ url: `${BASE}/releases/diff`, method: 'get', params: { from, to } })
 }
-export function emergencyDisable(reason) {
-  return request({ url: `${BASE}/pointer/emergency-disable`, method: 'post', params: { reason } })
+export function getDraftDiff(from) {
+  return request({ url: `${BASE}/releases/draft-diff`, method: 'get', params: { from } })
+}
+export function getPointerStatus() {
+  return request({ url: `${BASE}/pointer/status`, method: 'get' })
+}
+export function listApprovals(limit = 50) {
+  return request({ url: `${BASE}/releases/approvals`, method: 'get', params: { limit } })
+}
+export function submitApproval(note, publishAt) {
+  return request({ url: `${BASE}/releases/approvals`, method: 'post', params: { note, publishAt } })
+}
+export function approveApproval(id, note) {
+  return request({ url: `${BASE}/releases/approvals/${id}/approve`, method: 'post', params: { note } })
+}
+export function rejectApproval(id, note) {
+  return request({ url: `${BASE}/releases/approvals/${id}/reject`, method: 'post', params: { note } })
+}
+export function cancelApproval(id) {
+  return request({ url: `${BASE}/releases/approvals/${id}/cancel`, method: 'post' })
+}
+export function emergencyDisable(reason, until) {
+  return request({ url: `${BASE}/pointer/emergency-disable`, method: 'post', params: { reason, until } })
 }
 export function emergencyEnable(reason) {
   return request({ url: `${BASE}/pointer/emergency-enable`, method: 'post', params: { reason } })

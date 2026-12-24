@@ -31,6 +31,10 @@
 | `I18N_DISTRIBUTION_DIR` | `./data/distribution` | local 模式产物目录 |
 | `I18N_DISTRIBUTION_STRICT` | `false` | `true` 时 `local` 模式拒绝启动（多实例部署强制 s3/共享卷）；默认 local 启动会打印单实例警告 |
 | `FLYWAY_ENABLED` | `true` | 是否启动时自动执行数据库迁移（`classpath:db/migration`） |
+| `I18N_REQUIRE_APPROVAL` | `false` | 发布审批开关：`true` 时发布必须携带已通过的 `approvalId`（`wrench.i18n.control.release.require-approval`） |
+| `CONSOLE_MAINTENANCE_ENABLED` | `true` | 控制台维护任务开关（定时发布扫描、应急总闸到期自动恢复）；多实例控制台只应在一个实例开启 |
+| `CONSOLE_MAINTENANCE_INTERVAL_MS` | `10000` | 维护任务执行间隔（毫秒） |
+| `CONSOLE_MAINTENANCE_INITIAL_DELAY_MS` | `15000` | 维护任务首次延迟（毫秒） |
 | `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` / `MINIO_BUCKET` / `MINIO_REGION` | `http://127.0.0.1:9000` / `minioadmin` / `minioadmin` / `wrench-i18n` / `us-east-1` | s3 模式参数 |
 | `TOKEN_SECRET` | `abcdefghijklmnopqrstuvwxyz` | JWT 密钥，生产必须替换 |
 | `REDIS_*`、`WRENCH_UPLOAD_DIR` | 见 `application.yml` | 上传目录默认 `./data/uploadPath` |
@@ -41,6 +45,7 @@
 
 - `V1__baseline.sql`：控制台基础表 + 国际化 13 张表 + 初始菜单/角色（空库首次启动自动执行）；
 - `V2__phase1_improvements.sql`：缺失词条统计表、转换模拟样例表、菜单与角色权限更新（可重复执行）；
+- `V3__release_approval_and_emergency.sql`：生效指针应急原因/到期时间字段、发布审批与定时发布表 `i18n_release_approval`、发布审批按钮权限（`i18n:release:approve`）；
 - 后续表结构变更只需新增 `V{n}__xxx.sql`，不要直接改已发布的迁移。
 
 迁移规则：空库启动自动执行 V1→最新；已有库（无 `flyway_schema_history`）自动 baseline 到 V1 后执行增量，不会重跑 `V1` 中的建表/删表语句。启动前只需保证 MySQL 存在空库 `wrench_i18n_console`：
@@ -105,19 +110,20 @@ CI 见 `.github/workflows/ci.yml`（配置私服 Secrets 时自动从私服取�
 
 | 角色 | 权限范围 |
 |---|---|
-| 国际化管理员 `i18n_admin` | 全部国际化菜单与操作（含应急总闸、导入导出） |
-| 国际化编辑 `i18n_editor` | 查看全部、维护词条/译文/命名空间/语言/映射/规则、发布与回滚，不能操作应急总闸 |
+| 国际化管理员 `i18n_admin` | 全部国际化菜单与操作（含应急总闸、导入导出、发布审批 `i18n:release:approve`） |
+| 国际化编辑 `i18n_editor` | 查看全部、维护词条/译文/命名空间/语言/映射/规则、发布与回滚、提交发布审批（不能审批、不能操作应急总闸） |
 | 国际化译员 `i18n_translator` | 查看词条/命名空间/语言，维护译文与审校，不能改规则/映射/语言/发布 |
 
-所有配置写操作、导入导出、发布/回滚/应急（含开启原因）均记录审计日志；控制台默认 `require-reviewed=true`，存在未审校译文时发布校验不通过。
+所有配置写操作、导入导出、发布/回滚（含原因）、审批/定时发布、应急（含原因/到期/自动恢复）均记录审计日志；控制台默认 `require-reviewed=true`，存在未审校译文时发布校验不通过；操作人默认取当前登录用户名（`ConsoleOperatorFilter` 在安全过滤器后补齐 `X-Operator`）。
 
 生产 profile（`prod`/`production`）启动时会检查：`TOKEN_SECRET` 非默认、`I18N_INTERNAL_TOKEN` 非空、`admin` 密码不是 `admin123`，任一不满足直接拒绝启动。
 
 ## 页面能力
 
 - 词条与译文：新增/编辑/废弃、逐条或批量审校、批量废弃、按语言复制译文、CSV/JSON 导出与导入（可勾选覆盖已有）、导出带 BOM 兼容 Excel；
-- 发布与回滚：发布校验、发布备注、回滚、应急总闸（开启须填写原因）、版本内容对比（新增/删除词条、译文变化、规则与映射集变化）；
-- 缺失词条：展示数据面定时上报的缺失 key、语言、累计次数与首末出现时间；
+- 发布与回滚：发布校验、发布备注、回滚（必填原因并审计）、版本内容对比、草稿 vs 生效版本对比、发布审批与定时发布（提交申请/通过/驳回/取消、审批人不能与申请人相同、草稿指纹校验）、应急总闸（开启须填写原因、可选到期时间自动恢复）；
+- 全局应急横幅：所有页面顶部展示应急原因、到期时间与剩余倒计时（通过 `/pointer/status` 轮询，30s 刷新）；
+- 缺失词条：展示数据面定时上报的缺失 key、语言、累计次数与首末出现时间；支持「补录词条」一键跳转词条新增并预填命名空间/模块/词条名；
 - 转换模拟器：输入路由、语言、示例 JSON，调用数据面同一转换管线，展示 verdict/生效语言/命中规则/渲染与缺失词条/字段映射与格式化命中数/响应头 Delta/最终 body，并支持保存、加载、删除调试样例（`i18n_simulate_sample` 表）。
 
 ## 与数据面的关系

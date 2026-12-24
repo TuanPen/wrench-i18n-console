@@ -7,7 +7,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -18,9 +17,10 @@ import java.util.Enumeration;
 
 /**
  * 国际化管理接口未显式传 X-Operator 时，用当前登录用户名补齐，保证审计记录操作人。
+ * 必须晚于 Spring Security 过滤器链（order=-100），否则读取不到已认证用户。
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE + 20)
+@Order(0)
 public class ConsoleOperatorFilter extends OncePerRequestFilter {
 
     private static final String ADMIN_PREFIX = "/api/v1/admin/";
