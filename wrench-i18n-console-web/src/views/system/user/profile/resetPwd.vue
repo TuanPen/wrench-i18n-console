@@ -19,9 +19,13 @@
 <script setup>
 import { usePasswordRule } from "@/utils/passwordRule"
 import { updateUserPwd } from "@/api/system/user"
+import { useRouter } from 'vue-router'
+import useUserStore from '@/store/modules/user'
 
 const { proxy } = getCurrentInstance()
 const { infoPwdValidator } = usePasswordRule()
+const router = useRouter()
+const userStore = useUserStore()
 
 const user = reactive({
   oldPassword: undefined,
@@ -46,8 +50,17 @@ const rules = ref({
 function submit() {
   proxy.$refs.pwdRef.validate(valid => {
     if (valid) {
-      updateUserPwd(user.oldPassword, user.newPassword).then(() => {
+      const wasForced = userStore.forceChangePwd
+      updateUserPwd(user.oldPassword, user.newPassword).then(async () => {
         proxy.$modal.msgSuccess("修改成功")
+        try {
+          await userStore.getInfo()
+        } catch (e) {
+          // 刷新用户信息失败不阻塞跳转
+        }
+        if (wasForced && !userStore.forceChangePwd) {
+          router.push('/')
+        }
       })
     }
   })

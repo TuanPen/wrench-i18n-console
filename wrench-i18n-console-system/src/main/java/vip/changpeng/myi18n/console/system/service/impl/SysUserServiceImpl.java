@@ -377,7 +377,8 @@ public class SysUserServiceImpl implements ISysUserService
     @Override
     public int resetPwd(SysUser user)
     {
-        return userMapper.resetUserPwd(user.getUserId(), user.getPassword());
+        // 管理员重置后强制用户下次登录修改密码
+        return userMapper.resetPwdRequireChange(user.getUserId(), user.getPassword());
     }
 
     /**

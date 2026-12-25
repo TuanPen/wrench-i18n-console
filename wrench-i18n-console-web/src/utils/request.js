@@ -109,7 +109,11 @@ service.interceptors.response.use(res => {
   },
   error => {
     console.error(error)
-    let { message } = error
+    let { message, response } = error
+    if (response && response.data && response.data.msg) {
+      ElMessage({ message: response.data.msg, type: 'error', duration: 5 * 1000 })
+      return Promise.reject(error)
+    }
     if (message == "Network Error") {
       message = "后端接口连接异常"
     } else if (message.includes("timeout")) {

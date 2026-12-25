@@ -16,6 +16,7 @@ import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.web.filter.CorsFilter;
 import vip.changpeng.myi18n.console.framework.config.properties.PermitAllUrlProperties;
 import vip.changpeng.myi18n.console.framework.security.filter.JwtAuthenticationTokenFilter;
+import vip.changpeng.myi18n.console.framework.security.filter.PasswordChangeRequiredFilter;
 import vip.changpeng.myi18n.console.framework.security.handle.AuthenticationEntryPointImpl;
 import vip.changpeng.myi18n.console.framework.security.handle.LogoutSuccessHandlerImpl;
 
@@ -112,6 +113,8 @@ public class SecurityConfig
             .logout(logout -> logout.logoutUrl("/logout").logoutSuccessHandler(logoutSuccessHandler))
             // 添加JWT filter
             .addFilterBefore(authenticationTokenFilter, UsernamePasswordAuthenticationFilter.class)
+            // 首次登录强制改密：在认证之后拦截其余请求
+            .addFilterAfter(new PasswordChangeRequiredFilter(), JwtAuthenticationTokenFilter.class)
             // 添加CORS filter
             .addFilterBefore(corsFilter, JwtAuthenticationTokenFilter.class)
             .addFilterBefore(corsFilter, LogoutFilter.class)

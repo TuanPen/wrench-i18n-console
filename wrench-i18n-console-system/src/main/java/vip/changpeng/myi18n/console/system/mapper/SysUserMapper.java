@@ -106,6 +106,11 @@ public interface SysUserMapper
     public int resetUserPwd(@Param("userId") Long userId, @Param("password") String password);
 
     /**
+     * 管理员重置用户密码：同时清空密码更新时间，用户下次登录必须修改密码
+     */
+    public int resetPwdRequireChange(@Param("userId") Long userId, @Param("password") String password);
+
+    /**
      * 通过用户ID删除用户
      * 
      * @param userId 用户ID

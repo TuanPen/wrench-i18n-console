@@ -28,6 +28,10 @@ router.beforeEach(async (to, from) => {
     if (isWhiteList(to.path)) {
       return true
     }
+    if (useUserStore().forceChangePwd && to.name !== 'Profile') {
+      NProgress.done()
+      return { name: 'Profile', params: { activeTab: 'resetPwd' } }
+    }
     if (useUserStore().roles.length === 0) {
       isRelogin.show = true
       try {
@@ -39,6 +43,9 @@ router.beforeEach(async (to, from) => {
             router.addRoute(route)
           }
         })
+        if (useUserStore().forceChangePwd && to.name !== 'Profile') {
+          return { name: 'Profile', params: { activeTab: 'resetPwd' }, replace: true }
+        }
         return { ...to, replace: true }
       } catch (err) {
         await useUserStore().logOut()

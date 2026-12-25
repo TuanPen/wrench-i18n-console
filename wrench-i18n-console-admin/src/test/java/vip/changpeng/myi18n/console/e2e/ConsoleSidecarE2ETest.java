@@ -144,6 +144,33 @@ class ConsoleSidecarE2ETest {
         translatorToken = login("translator_e2e", "admin123");
         assertTrue(adminToken.length() > 10);
 
+        // 2.1 首次登录强制改密：改密前除个人中心改密外接口均 403；改密后放行
+        JsonNode adminInfo = readJson(rawGetWithToken(consoleUrl + "/getInfo", adminToken));
+        assertTrue(adminInfo.path("forceChangePwd").asBoolean(), "首次登录应标记强制改密：" + adminInfo);
+        HttpHeaders pwdHeaders = new HttpHeaders();
+        pwdHeaders.setBearerAuth(adminToken);
+        pwdHeaders.setContentType(MediaType.APPLICATION_JSON);
+        int blockedStatus;
+        String blockedBody;
+        try {
+            ResponseEntity<String> blocked = rawRestTemplate.exchange(consoleUrl + "/api/v1/admin/namespaces",
+                    HttpMethod.GET, new HttpEntity<>(pwdHeaders), String.class);
+            blockedStatus = blocked.getStatusCode().value();
+            blockedBody = blocked.getBody();
+        } catch (org.springframework.web.client.HttpClientErrorException e) {
+            blockedStatus = e.getStatusCode().value();
+            blockedBody = e.getResponseBodyAsString();
+        }
+        assertEquals(403, blockedStatus, "未改密前管理接口应被拒绝");
+        assertTrue(blockedBody.contains("首次登录必须修改初始密码"), blockedBody);
+        ResponseEntity<String> changed = rawRestTemplate.exchange(consoleUrl + "/system/user/profile/updatePwd",
+                HttpMethod.PUT, new HttpEntity<>(Map.of("oldPassword", "admin123", "newPassword", "Admin@12345"), pwdHeaders),
+                String.class);
+        assertEquals(200, changed.getStatusCode().value());
+        assertTrue(changed.getBody().contains("\"code\":200"), "改密响应异常：" + changed.getBody());
+        JsonNode adminInfoAfter = readJson(rawGetWithToken(consoleUrl + "/getInfo", adminToken));
+        assertFalse(adminInfoAfter.path("forceChangePwd").asBoolean(), "改密后不应再强制改密");
+
         // 3. 未登录访问管理接口被拒绝
         ResponseEntity<String> unauthorized = rawRestTemplate.getForEntity(
                 consoleUrl + "/api/v1/admin/pointer", String.class);
@@ -251,7 +278,23 @@ class ConsoleSidecarE2ETest {
             // 停用定时轮询，测试内显式触发同步，保证断言确定性
             sidecar.getBean(ISnapshotCase.class).refresh();
 
-            JsonNode status = readJson(rawGet(sidecarUrl + "/inner/v1/status"));
+            // 内部接口令牌：未携带令牌返回 401，携带后正常
+            HttpResponse<String> noTokenStatus = httpClient.send(
+                    HttpRequest.newBuilder(URI.create(sidecarUrl + "/inner/v1/status")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(401, noTokenStatus.statusCode(), "未带令牌访问 /status 应 401");
+            HttpResponse<byte[]> noTokenTransform = httpClient.send(
+                    HttpRequest.newBuilder(URI.create(sidecarUrl + "/inner/v1/transform"))
+                            .header("Content-Type", "application/json")
+                            .header("X-I18n-Route", "/api/order/detail")
+                            .header("X-I18n-Resp-Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(
+                                    "{\"a\":\"$i18n{order.action.cancel}\"}", StandardCharsets.UTF_8))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(401, noTokenTransform.statusCode(), "未带令牌访问 /transform 应 401");
+
+            JsonNode status = readJson(rawGetWithHeader(sidecarUrl + "/inner/v1/status", "X-Internal-Token", INTERNAL_TOKEN));
             assertTrue(status.path("ready").asBoolean(), "数据面快照未就绪：" + status);
             assertEquals(1, status.path("version").asInt());
             int expectedPreload = 0;
@@ -408,9 +451,9 @@ class ConsoleSidecarE2ETest {
              Statement statement = connection.createStatement()) {
             statement.executeUpdate(
                     "insert into sys_user (dept_id, user_name, nick_name, user_type, email, phonenumber, sex, avatar,"
-                            + " password, status, del_flag, create_by, create_time, remark)"
+                            + " password, status, del_flag, pwd_update_date, create_by, create_time, remark)"
                             + " select dept_id, '" + username + "', '" + nickName + "', user_type, email, phonenumber,"
-                            + " sex, avatar, password, '0', '0', 'admin', now(), 'e2e'"
+                            + " sex, avatar, password, '0', '0', now(), 'admin', now(), 'e2e'"
                             + " from sys_user where user_name='admin'");
             statement.executeUpdate(
                     "insert into sys_user_role (user_id, role_id)"
@@ -479,6 +522,26 @@ class ConsoleSidecarE2ETest {
 
     private String rawGet(String url) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url)).GET().build();
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode(), "GET " + url + " -> " + response.body());
+        return response.body();
+    }
+
+    private String rawGetWithHeader(String url, String headerName, String headerValue) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .header(headerName, headerValue)
+                .GET()
+                .build();
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode(), "GET " + url + " -> " + response.body());
+        return response.body();
+    }
+
+    private String rawGetWithToken(String url, String token) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .header("Authorization", "Bearer " + token)
+                .GET()
+                .build();
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode(), "GET " + url + " -> " + response.body());
         return response.body();
@@ -554,6 +617,7 @@ class ConsoleSidecarE2ETest {
                 + "\"buttons\":[\"$i18n{order.action.cancel}\",\"$i18n{order.action.detail}\"]}}";
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(sidecarUrl + "/inner/v1/transform"))
                 .header("Content-Type", "application/json")
+                .header("X-Internal-Token", INTERNAL_TOKEN)
                 .header("X-I18n-Route", "/api/order/detail")
                 .header("X-I18n-Resp-Content-Type", "application/json")
                 .header("Accept-Language", acceptLanguage)

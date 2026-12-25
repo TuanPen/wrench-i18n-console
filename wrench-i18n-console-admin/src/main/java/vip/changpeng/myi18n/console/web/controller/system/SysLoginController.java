@@ -90,6 +90,8 @@ public class SysLoginController
         ajax.put("pwdChrtype", getSysAccountChrtype());
         ajax.put("isDefaultModifyPwd", initPasswordIsModify(user.getPwdUpdateDate()));
         ajax.put("isPasswordExpired", passwordIsExpiration(user.getPwdUpdateDate()));
+        // 从未改过密码（首次登录/被管理员重置）：强制修改后才能使用其他接口
+        ajax.put("forceChangePwd", user.getPwdUpdateDate() == null);
         return ajax;
     }
 

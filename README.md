@@ -21,7 +21,7 @@
 | `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_DB` | `localhost` / `3306` / `wrench_i18n_console` | 业务库（控制台表 + 国际化表同库） |
 | `MYSQL_USER` / `MYSQL_PASSWORD` | `root` / `root` | 数据库账号 |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | `localhost` / `6379` / 空 | 登录令牌与缓存 |
-| `I18N_INTERNAL_TOKEN` | 空 | 数据面分发接口 `X-Internal-Token` 校验令牌 |
+| `I18N_INTERNAL_TOKEN` | 空 | 数据面分发接口 `X-Internal-Token` 校验令牌；控制台转换模拟器调用数据面 `/inner/v1/simulate` 也复用该令牌（数据面配置 internal-token 时必填且一致） |
 | `I18N_SIDECAR_URL` | `http://127.0.0.1:18080` | 控制台「转换模拟器」调用的数据面地址（`wrench.i18n.control.simulate.sidecar-url`） |
 | `I18N_SIMULATE_TIMEOUT_MS` | `3000` | 转换模拟单次调用数据面超时（毫秒） |
 | `I18N_SIMULATE_CONNECT_TIMEOUT_MS` | `1000` | 转换模拟连接数据面超时（毫秒） |
@@ -46,6 +46,7 @@
 - `V1__baseline.sql`：控制台基础表 + 国际化 13 张表 + 初始菜单/角色（空库首次启动自动执行）；
 - `V2__phase1_improvements.sql`：缺失词条统计表、转换模拟样例表、菜单与角色权限更新（可重复执行）；
 - `V3__release_approval_and_emergency.sql`：生效指针应急原因/到期时间字段、发布审批与定时发布表 `i18n_release_approval`、发布审批按钮权限（`i18n:release:approve`）；
+- `V4__force_password_change.sql`：种子默认密码账号（`admin`/`ry`）清空 `pwd_update_date`，首次登录强制修改密码；
 - 后续表结构变更只需新增 `V{n}__xxx.sql`，不要直接改已发布的迁移。
 
 迁移规则：空库启动自动执行 V1→最新；已有库（无 `flyway_schema_history`）自动 baseline 到 V1 后执行增量，不会重跑 `V1` 中的建表/删表语句。启动前只需保证 MySQL 存在空库 `wrench_i18n_console`：
@@ -118,8 +119,11 @@ CI 见 `.github/workflows/ci.yml`（配置私服 Secrets 时自动从私服取�
 
 生产 profile（`prod`/`production`）启动时会检查：`TOKEN_SECRET` 非默认、`I18N_INTERNAL_TOKEN` 非空、`admin` 密码不是 `admin123`，任一不满足直接拒绝启动。
 
+首次登录强制改密：`getInfo` 返回 `forceChangePwd`（`sys_user.pwd_update_date` 为空），未改密前除 `/getInfo`、`/getRouters`、`/logout`、`/system/user/profile*` 外接口返回 403，前端自动跳到个人中心「修改密码」；管理员在用户管理中重置密码后，用户下次登录同样必须改密。
+
 ## 页面能力
 
+- 登录安全：首次登录/被重置密码后强制修改初始密码（后端 403 拦截 + 路由守卫跳转个人中心），改密成功后才可使用其他功能；
 - 词条与译文：新增/编辑/废弃、逐条或批量审校、批量废弃、按语言复制译文、CSV/JSON 导出与导入（可勾选覆盖已有）、导出带 BOM 兼容 Excel；
 - 发布与回滚：发布校验、发布备注、回滚（必填原因并审计）、版本内容对比、草稿 vs 生效版本对比、发布审批与定时发布（提交申请/通过/驳回/取消、审批人不能与申请人相同、草稿指纹校验）、应急总闸（开启须填写原因、可选到期时间自动恢复）；
 - 全局应急横幅：所有页面顶部展示应急原因、到期时间与剩余倒计时（通过 `/pointer/status` 轮询，30s 刷新）；
