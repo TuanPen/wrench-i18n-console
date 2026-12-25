@@ -27,6 +27,7 @@
 | `I18N_SIMULATE_CONNECT_TIMEOUT_MS` | `1000` | 转换模拟连接数据面超时（毫秒） |
 | `I18N_SIMULATE_MAX_RETRIES` | `2` | 转换模拟失败重试次数（总尝试 = 1 + 重试数；仅对超时、连接失败、429/5xx 重试） |
 | `I18N_SIMULATE_RETRY_BACKOFF_MS` | `100` | 转换模拟重试退避基数（第 n 次等待 n × backoff） |
+| `I18N_MT_ENDPOINT` / `I18N_MT_API_KEY` / `I18N_MT_TIMEOUT_MS` | 空 / 空 / `3000` | 翻译协作机翻接口（`wrench.i18n.control.collab.mt.*`）：POST `{sourceLocale,targetLocale,texts}` 返回 `{translations:[]}`；为空时机翻页提示未配置 |
 | `I18N_DISTRIBUTION_TYPE` | `local` | 分发产物存储：`local` 或 `s3`（MinIO/S3 兼容） |
 | `I18N_DISTRIBUTION_DIR` | `./data/distribution` | local 模式产物目录 |
 | `I18N_DISTRIBUTION_STRICT` | `false` | `true` 时 `local` 模式拒绝启动（多实例部署强制 s3/共享卷）；默认 local 启动会打印单实例警告 |
@@ -47,6 +48,7 @@
 - `V2__phase1_improvements.sql`：缺失词条统计表、转换模拟样例表、菜单与角色权限更新（可重复执行）；
 - `V3__release_approval_and_emergency.sql`：生效指针应急原因/到期时间字段、发布审批与定时发布表 `i18n_release_approval`、发布审批按钮权限（`i18n:release:approve`）；
 - `V4__force_password_change.sql`：种子默认密码账号（`admin`/`ry`）清空 `pwd_update_date`，首次登录强制修改密码；
+- `V5__collab_multi_scope.sql`：发布作用域表 `i18n_scope`、`i18n_release.scope`、术语库 `i18n_glossary`、审校任务 `i18n_review_task`、菜单 `翻译协作`/`发布作用域` 及按钮权限；
 - 后续表结构变更只需新增 `V{n}__xxx.sql`，不要直接改已发布的迁移。
 
 迁移规则：空库启动自动执行 V1→最新；已有库（无 `flyway_schema_history`）自动 baseline 到 V1 后执行增量，不会重跑 `V1` 中的建表/删表语句。启动前只需保证 MySQL 存在空库 `wrench_i18n_console`：
@@ -124,6 +126,9 @@ CI 见 `.github/workflows/ci.yml`（配置私服 Secrets 时自动从私服取�
 ## 页面能力
 
 - 登录安全：首次登录/被重置密码后强制修改初始密码（后端 403 拦截 + 路由守卫跳转个人中心），改密成功后才可使用其他功能；
+- 翻译协作：术语库（增删改查、优选术语发布校验）、翻译记忆（按原文匹配已有译文）、机翻（调用机翻接口并提示需人工审校）、审校任务分配/完成/取消与统计；
+- 发布作用域：多品牌/租户独立发布、回滚、审批、应急与差异对比（发布页选择作用域，独立管理页维护作用域，default 不可停用/删除）；
+- 词条页新增「导出常量」：TypeScript / Java / JSON 生成 key 常量，供使用侧 SDK 或 CI 静态校验使用；
 - 词条与译文：新增/编辑/废弃、逐条或批量审校、批量废弃、按语言复制译文、CSV/JSON 导出与导入（可勾选覆盖已有）、导出带 BOM 兼容 Excel；
 - 发布与回滚：发布校验、发布备注、回滚（必填原因并审计）、版本内容对比、草稿 vs 生效版本对比、发布审批与定时发布（提交申请/通过/驳回/取消、审批人不能与申请人相同、草稿指纹校验）、应急总闸（开启须填写原因、可选到期时间自动恢复）；
 - 全局应急横幅：所有页面顶部展示应急原因、到期时间与剩余倒计时（通过 `/pointer/status` 轮询，30s 刷新）；

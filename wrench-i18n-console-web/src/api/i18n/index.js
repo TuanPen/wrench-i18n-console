@@ -52,35 +52,35 @@ export function deleteMappingSet(id) {
   return request({ url: `${BASE}/mapping-sets/${id}`, method: 'delete' })
 }
 
-export function validateRelease() {
-  return request({ url: `${BASE}/releases/validate`, method: 'post' })
+export function validateRelease(scope) {
+  return request({ url: `${BASE}/releases/validate`, method: 'post', params: { scope } })
 }
-export function publishRelease(note, approvalId) {
-  return request({ url: `${BASE}/releases/publish`, method: 'post', params: { note, approvalId } })
+export function publishRelease(note, approvalId, scope) {
+  return request({ url: `${BASE}/releases/publish`, method: 'post', params: { note, approvalId, scope } })
 }
-export function listReleases() {
-  return request({ url: `${BASE}/releases`, method: 'get' })
+export function listReleases(scope) {
+  return request({ url: `${BASE}/releases`, method: 'get', params: { scope } })
 }
-export function rollbackRelease(version, reason) {
-  return request({ url: `${BASE}/releases/${version}/rollback`, method: 'post', params: { reason } })
+export function rollbackRelease(version, reason, scope) {
+  return request({ url: `${BASE}/releases/${version}/rollback`, method: 'post', params: { reason, scope } })
 }
-export function getPointer() {
-  return request({ url: `${BASE}/pointer`, method: 'get' })
+export function getPointer(scope) {
+  return request({ url: `${BASE}/pointer`, method: 'get', params: { scope } })
 }
-export function getReleaseDiff(from, to) {
-  return request({ url: `${BASE}/releases/diff`, method: 'get', params: { from, to } })
+export function getReleaseDiff(from, to, scope) {
+  return request({ url: `${BASE}/releases/diff`, method: 'get', params: { from, to, scope } })
 }
-export function getDraftDiff(from) {
-  return request({ url: `${BASE}/releases/draft-diff`, method: 'get', params: { from } })
+export function getDraftDiff(from, scope) {
+  return request({ url: `${BASE}/releases/draft-diff`, method: 'get', params: { from, scope } })
 }
-export function getPointerStatus() {
-  return request({ url: `${BASE}/pointer/status`, method: 'get' })
+export function getPointerStatus(scope) {
+  return request({ url: `${BASE}/pointer/status`, method: 'get', params: { scope } })
 }
-export function listApprovals(limit = 50) {
-  return request({ url: `${BASE}/releases/approvals`, method: 'get', params: { limit } })
+export function listApprovals(limit = 50, scope) {
+  return request({ url: `${BASE}/releases/approvals`, method: 'get', params: { limit, scope } })
 }
-export function submitApproval(note, publishAt) {
-  return request({ url: `${BASE}/releases/approvals`, method: 'post', params: { note, publishAt } })
+export function submitApproval(note, publishAt, scope) {
+  return request({ url: `${BASE}/releases/approvals`, method: 'post', params: { note, publishAt, scope } })
 }
 export function approveApproval(id, note) {
   return request({ url: `${BASE}/releases/approvals/${id}/approve`, method: 'post', params: { note } })
@@ -91,11 +91,11 @@ export function rejectApproval(id, note) {
 export function cancelApproval(id) {
   return request({ url: `${BASE}/releases/approvals/${id}/cancel`, method: 'post' })
 }
-export function emergencyDisable(reason, until) {
-  return request({ url: `${BASE}/pointer/emergency-disable`, method: 'post', params: { reason, until } })
+export function emergencyDisable(reason, until, scope) {
+  return request({ url: `${BASE}/pointer/emergency-disable`, method: 'post', params: { reason, until, scope } })
 }
-export function emergencyEnable(reason) {
-  return request({ url: `${BASE}/pointer/emergency-enable`, method: 'post', params: { reason } })
+export function emergencyEnable(scope) {
+  return request({ url: `${BASE}/pointer/emergency-enable`, method: 'post', params: { scope } })
 }
 export function listAudits(limit = 100) {
   return request({ url: `${BASE}/audits`, method: 'get', params: { limit } })
@@ -141,4 +141,49 @@ export function saveSimulateSample(data) {
 
 export function deleteSimulateSample(id) {
   return request({ url: `${BASE}/simulate/samples/${id}`, method: 'delete' })
+}
+
+export function listScopes() {
+  return request({ url: `${BASE}/scopes`, method: 'get' })
+}
+export function saveScope(data) {
+  return request({ url: `${BASE}/scopes`, method: 'put', data })
+}
+export function deleteScope(scope) {
+  return request({ url: `${BASE}/scopes/${scope}`, method: 'delete' })
+}
+
+export function exportKeyConstants(params) {
+  return request({ url: `${BASE}/keys/constants`, method: 'get', params, responseType: 'blob' })
+}
+
+export function listGlossary(params) {
+  return request({ url: `${BASE}/collab/glossary`, method: 'get', params })
+}
+export function saveGlossaryTerm(data) {
+  return request({ url: `${BASE}/collab/glossary`, method: 'put', data })
+}
+export function deleteGlossaryTerm(id) {
+  return request({ url: `${BASE}/collab/glossary/${id}`, method: 'delete' })
+}
+export function searchMemory(params) {
+  return request({ url: `${BASE}/collab/memory`, method: 'get', params })
+}
+export function machineTranslate(data) {
+  return request({ url: `${BASE}/collab/mt`, method: 'post', data })
+}
+export function listReviewTasks(params) {
+  return request({ url: `${BASE}/collab/review-tasks`, method: 'get', params })
+}
+export function getReviewTaskStats() {
+  return request({ url: `${BASE}/collab/review-tasks/stats`, method: 'get' })
+}
+export function createReviewTask(data) {
+  return request({ url: `${BASE}/collab/review-tasks`, method: 'post', data })
+}
+export function completeReviewTask(id) {
+  return request({ url: `${BASE}/collab/review-tasks/${id}/complete`, method: 'post' })
+}
+export function cancelReviewTask(id) {
+  return request({ url: `${BASE}/collab/review-tasks/${id}/cancel`, method: 'post' })
 }

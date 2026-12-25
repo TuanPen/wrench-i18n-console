@@ -1,5 +1,13 @@
 <template>
   <div class="app-container">
+    <div class="scope-bar">
+      <span class="scope-label">发布作用域：</span>
+      <el-select v-model="currentScope" style="width: 240px" @change="onScopeChange">
+        <el-option v-for="s in scopes" :key="s.scope" :value="s.scope"
+                   :label="`${s.scope}${s.name ? ' · ' + s.name : ''}`" :disabled="s.enabled === false" />
+      </el-select>
+      <span class="scope-tip">每个作用域独立发布、回滚与应急总闸；数据面通过 wrench.i18n.sidecar.release-scope 绑定</span>
+    </div>
     <el-card shadow="never" class="pointer-card">
       <div class="pointer-row">
         <div class="pointer-item">
@@ -239,10 +247,12 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getPointer, listReleases, validateRelease, publishRelease, rollbackRelease,
   emergencyDisable, emergencyEnable, getReleaseDiff, getDraftDiff,
-  listApprovals, submitApproval, approveApproval, rejectApproval, cancelApproval
+  listApprovals, submitApproval, approveApproval, rejectApproval, cancelApproval, listScopes
 } from '@/api/i18n'
 
 const loading = ref(false)
+const scopes = ref([])
+const currentScope = ref('default')
 const publishing = ref(false)
 const publishOpen = ref(false)
 const publishNote = ref('')
@@ -283,13 +293,30 @@ function approvalTagType(status) {
   return 'info'
 }
 
+async function loadScopes() {
+  try {
+    const list = (await listScopes()) || []
+    scopes.value = list
+    if (list.length && !list.some(s => s.scope === currentScope.value)) {
+      currentScope.value = list[0].scope
+    }
+  } catch (e) {
+    scopes.value = [{ scope: 'default', name: '默认作用域', enabled: true }]
+  }
+}
+
+function onScopeChange() {
+  diff.value = null
+  loadAll()
+}
+
 async function loadAll() {
   loading.value = true
   try {
     const [p, rs, as] = await Promise.all([
-      getPointer(),
-      listReleases(),
-      listApprovals(50).catch(() => [])
+      getPointer(currentScope.value),
+      listReleases(currentScope.value),
+      listApprovals(50, currentScope.value).catch(() => [])
     ])
     pointer.value = p || {}
     releases.value = rs || []
@@ -301,14 +328,14 @@ async function loadAll() {
 
 async function loadApprovals() {
   try {
-    approvals.value = (await listApprovals(50)) || []
+    approvals.value = (await listApprovals(50, currentScope.value)) || []
   } catch (e) {
     // ignore
   }
 }
 
 async function handleValidate() {
-  const res = await validateRelease()
+  const res = await validateRelease(currentScope.value)
   report.value = res || { passed: false, errors: [], warnings: [] }
   reportOpen.value = true
 }
@@ -326,7 +353,7 @@ async function confirmPublish() {
   }
   publishing.value = true
   try {
-    await publishRelease(publishNote.value, publishApprovalId.value || undefined)
+    await publishRelease(publishNote.value, publishApprovalId.value || undefined, currentScope.value)
     ElMessage.success('发布成功')
     publishOpen.value = false
     await loadAll()
@@ -341,7 +368,7 @@ function handleRollback(row) {
     inputPlaceholder: '如：生产译文异常回退',
     inputValidator: (value) => (value && value.trim() ? true : '请填写回滚原因')
   }).then(async ({ value }) => {
-    await rollbackRelease(row.version, value.trim())
+    await rollbackRelease(row.version, value.trim(), currentScope.value)
     ElMessage.success(`已回滚到 v${row.version}`)
     loadAll()
   }).catch(() => {})
@@ -350,7 +377,7 @@ function handleRollback(row) {
 function toggleEmergency() {
   if (pointer.value.emergencyDisabled) {
     ElMessageBox.confirm('确定关闭应急总闸并恢复正常翻译吗？', '应急总闸', { type: 'warning' }).then(async () => {
-      await emergencyEnable()
+      await emergencyEnable(currentScope.value)
       ElMessage.success('关闭成功')
       loadAll()
     }).catch(() => {})
@@ -368,7 +395,7 @@ async function confirmEmergency() {
   }
   emergencySubmitting.value = true
   try {
-    await emergencyDisable(emergencyReason.value.trim(), emergencyUntil.value || undefined)
+    await emergencyDisable(emergencyReason.value.trim(), emergencyUntil.value || undefined, currentScope.value)
     ElMessage.success('开启成功')
     emergencyOpen.value = false
     loadAll()
@@ -386,7 +413,7 @@ function openSubmitApproval() {
 async function confirmSubmitApproval() {
   submittingApproval.value = true
   try {
-    await submitApproval(approvalNote.value, approvalPublishAt.value || undefined)
+    await submitApproval(approvalNote.value, approvalPublishAt.value || undefined, currentScope.value)
     ElMessage.success('已提交审批')
     approvalOpen.value = false
     await loadAll()
@@ -455,17 +482,23 @@ function openDraftDiff() {
 
 async function loadDiff() {
   if (diffMode.value === 'draft') {
-    diff.value = await getDraftDiff(pointer.value.activeVersion || undefined)
+    diff.value = await getDraftDiff(pointer.value.activeVersion || undefined, currentScope.value)
     return
   }
   if (!diffFrom.value || !diffTo.value) return
-  diff.value = await getReleaseDiff(diffFrom.value, diffTo.value)
+  diff.value = await getReleaseDiff(diffFrom.value, diffTo.value, currentScope.value)
 }
 
-onMounted(loadAll)
+onMounted(async () => {
+  await loadScopes()
+  await loadAll()
+})
 </script>
 
 <style scoped>
+.scope-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.scope-label { font-weight: 600; }
+.scope-tip { color: #909399; font-size: 12px; }
 .pointer-card .pointer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; }
 .pointer-card .label { color: #909399; font-size: 12px; margin-bottom: 6px; }
 .pointer-card .value { font-size: 20px; font-weight: 600; }

@@ -11,6 +11,16 @@
         <el-button @click="getList">刷新</el-button>
         <el-button v-hasPermi="['i18n:key:list']" @click="handleExport('csv')">导出 CSV</el-button>
         <el-button v-hasPermi="['i18n:key:list']" @click="handleExport('json')">导出 JSON</el-button>
+        <el-dropdown v-hasPermi="['i18n:key:list']" style="margin: 0 8px" @command="handleExportConstants">
+          <el-button>导出常量<el-icon style="margin-left: 4px"><arrow-down /></el-icon></el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="ts">TypeScript</el-dropdown-item>
+              <el-dropdown-item command="java">Java</el-dropdown-item>
+              <el-dropdown-item command="json">JSON</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
         <el-upload v-hasPermi="['i18n:key:import']" style="display: inline-block; margin: 0 8px"
                    :show-file-list="false" :http-request="handleImport" accept=".csv,.json">
           <el-button>导入</el-button>
@@ -185,7 +195,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { saveAs } from 'file-saver'
 import {
   listKeys, getKey, saveKey, upsertTranslation, reviewTranslation, deprecateKey,
-  listNamespaces, listLocales, exportKeys, importKeys, batchReviewTranslations, batchDeprecateKeys, copyTranslations
+  listNamespaces, listLocales, exportKeys, exportKeyConstants, importKeys, batchReviewTranslations,
+  batchDeprecateKeys, copyTranslations
 } from '@/api/i18n'
 
 const loading = ref(false)
@@ -351,6 +362,17 @@ async function handleExport(format) {
     const disposition = (res.headers && (res.headers['content-disposition'] || res.headers['Content-Disposition'])) || ''
     const match = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition)
     if (match && match[1]) filename = decodeURIComponent(match[1].replace(/"/g, ''))
+    saveAs(blob, filename)
+  } catch (e) {
+    // 错误已由拦截器提示
+  }
+}
+
+async function handleExportConstants(format) {
+  try {
+    const res = await exportKeyConstants({ namespace: queryParams.value.namespace || undefined, format })
+    const blob = res.data instanceof Blob ? res.data : new Blob([res.data])
+    const filename = format === 'java' ? 'I18nKeys.java' : (format === 'json' ? 'i18n-keys-constants.json' : 'i18nKeys.ts')
     saveAs(blob, filename)
   } catch (e) {
     // 错误已由拦截器提示

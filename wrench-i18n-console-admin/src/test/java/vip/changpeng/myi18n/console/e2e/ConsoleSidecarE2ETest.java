@@ -433,6 +433,77 @@ class ConsoleSidecarE2ETest {
                 "/pointer/emergency-disable?reason=x", null);
         assertFalse(deniedEmergency.path("success").asBoolean());
         assertEquals("4003", deniedEmergency.path("code").asText());
+
+        // 13. 多作用域（PM-7）：创建 brand-a，独立审批发布；default 指针与版本不受影响
+        JsonNode brandScope = data(admin(HttpMethod.PUT, "/scopes", Map.of(
+                "scope", "brand-a", "name", "品牌A", "defaultLocale", "zh-CN",
+                "description", "e2e 独立品牌", "enabled", true)));
+        assertEquals("brand-a", brandScope.path("scope").asText());
+        JsonNode brandPointerInit = data(admin(HttpMethod.GET, "/pointer?scope=brand-a", null));
+        assertEquals(0, brandPointerInit.path("activeVersion").asInt());
+        JsonNode brandApproval = data(adminAs(editorToken, HttpMethod.POST,
+                "/releases/approvals?scope=brand-a&note=brand-v1", null));
+        long brandApprovalId = brandApproval.path("id").asLong();
+        assertEquals("brand-a", brandApproval.path("scope").asText());
+        assertSuccess(admin(HttpMethod.POST,
+                "/releases/approvals/" + brandApprovalId + "/approve?note=ok-brand", null));
+        JsonNode brandRelease = data(admin(HttpMethod.POST,
+                "/releases/publish?scope=brand-a&note=brand-v1&approvalId=" + brandApprovalId, null));
+        assertEquals(3, brandRelease.path("version").asInt());
+        assertEquals(3, data(admin(HttpMethod.GET, "/pointer?scope=brand-a", null)).path("activeVersion").asInt());
+        assertEquals(1, data(admin(HttpMethod.GET, "/pointer?scope=default", null)).path("activeVersion").asInt());
+        assertFalse(data(admin(HttpMethod.GET, "/releases?scope=default", null)).toString().contains("\"version\":3"));
+        assertTrue(data(admin(HttpMethod.GET, "/releases?scope=brand-a", null)).toString().contains("\"version\":3"));
+        // default 独立回滚到 v2，brand-a 指针仍为 v3
+        assertSuccess(admin(HttpMethod.POST, "/releases/2/rollback?reason=e2e-default-v2", null));
+        assertEquals(2, data(admin(HttpMethod.GET, "/pointer?scope=default", null)).path("activeVersion").asInt());
+        assertEquals(3, data(admin(HttpMethod.GET, "/pointer?scope=brand-a", null)).path("activeVersion").asInt());
+
+        // 14. 翻译协作（PM-6）：术语库、术语优先校验、翻译记忆、机翻占位、审校任务
+        JsonNode glossarySaved = data(admin(HttpMethod.PUT, "/collab/glossary", Map.of(
+                "namespace", "order", "sourceTerm", "取消订单", "locale", "en-US",
+                "targetTerm", "Cancel order", "preferred", true, "description", "e2e 术语")));
+        long glossaryId = glossarySaved.path("id").asLong();
+        assertTrue(glossaryId > 0);
+        assertTrue(data(admin(HttpMethod.GET, "/collab/glossary?namespace=order", null)).toString().contains("取消订单"));
+        JsonNode validateWithGoodTerm = data(admin(HttpMethod.POST, "/releases/validate", null));
+        assertTrue(validateWithGoodTerm.path("passed").asBoolean(), validateWithGoodTerm.toString());
+        JsonNode badTerm = data(admin(HttpMethod.PUT, "/collab/glossary", Map.of(
+                "namespace", "order", "sourceTerm", "取消订单", "locale", "en-US",
+                "targetTerm", "Abort Order", "preferred", true)));
+        JsonNode validateBadTerm = admin(HttpMethod.POST, "/releases/validate", null);
+        assertFalse(validateBadTerm.path("data").path("passed").asBoolean(), "术语不一致应导致校验失败");
+        assertTrue(validateBadTerm.path("data").path("errors").toString().contains("术语校验失败"),
+                validateBadTerm.toString());
+        assertSuccess(admin(HttpMethod.DELETE, "/collab/glossary/" + badTerm.path("id").asLong(), null));
+        JsonNode memory = data(admin(HttpMethod.GET,
+                "/collab/memory?text=取消订单&sourceLocale=zh-CN&targetLocale=en-US", null));
+        assertTrue(memory.toString().contains("order.action.cancel"), memory.toString());
+        assertTrue(memory.toString().contains("Cancel order now"), memory.toString());
+        JsonNode mtDenied = admin(HttpMethod.POST, "/collab/mt", Map.of(
+                "sourceLocale", "zh-CN", "targetLocale", "en-US", "texts", List.of("取消订单")));
+        assertFalse(mtDenied.path("success").asBoolean());
+        assertTrue(mtDenied.path("info").asText().contains("未配置机翻接口"), mtDenied.toString());
+        JsonNode task = data(admin(HttpMethod.POST, "/collab/review-tasks", Map.of(
+                "title", "审校订单文案", "namespace", "order", "locale", "en-US",
+                "assignee", "translator_e2e", "note", "e2e 任务")));
+        long taskId = task.path("id").asLong();
+        assertEquals("PENDING", task.path("status").asText());
+        JsonNode completed = data(adminAs(translatorToken, HttpMethod.POST,
+                "/collab/review-tasks/" + taskId + "/complete", null));
+        assertEquals("DONE", completed.path("status").asText());
+        JsonNode stats = data(admin(HttpMethod.GET, "/collab/review-tasks/stats", null));
+        assertTrue(stats.path("total").asLong() >= 1);
+        assertTrue(stats.path("byStatus").path("DONE").asLong() >= 1, stats.toString());
+
+        // 15. 使用侧 key 常量导出（PM-8）
+        String tsConstants = rawGetWithToken(consoleUrl + "/api/v1/admin/keys/constants?format=ts", adminToken);
+        assertTrue(tsConstants.contains("ORDER_ACTION_CANCEL") && tsConstants.contains("'order.action.cancel'"), tsConstants);
+        String javaConstants = rawGetWithToken(consoleUrl + "/api/v1/admin/keys/constants?format=java", adminToken);
+        assertTrue(javaConstants.contains("public final class I18nKeys")
+                && javaConstants.contains("ORDER_ACTION_CANCEL = \"order.action.cancel\""), javaConstants);
+        String jsonConstants = rawGetWithToken(consoleUrl + "/api/v1/admin/keys/constants?format=json", adminToken);
+        assertTrue(jsonConstants.contains("ORDER_ACTION_CANCEL") && jsonConstants.contains("order.action.cancel"), jsonConstants);
     }
 
     // ==================== 辅助方法 ====================
