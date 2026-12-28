@@ -177,18 +177,25 @@
     <el-dialog v-model="transOpen" :title="transTitle" width="860px" append-to-body>
       <el-alert type="info" :closable="false" show-icon style="margin-bottom: 10px"
                 title="修改译文后状态回到草稿，点击“审校”后变为 REVIEWED；占位符需与其他语言一致" />
+      <div class="trans-toolbar">
+        <el-button type="success" size="small" :loading="reviewingAll" :disabled="pendingReviewCount === 0"
+                   v-hasPermi="['i18n:translation:review']" @click="reviewAllTranslations">
+          一键审校（{{ pendingReviewCount }} 条待审校）
+        </el-button>
+        <span class="trans-toolbar-tip">会自动先保存已修改的译文，再把该词条所有草稿译文变为 REVIEWED</span>
+      </div>
       <el-table :data="transRows" size="small" border>
         <el-table-column label="语言" width="190">
           <template #default="{ row }">{{ localeLabel(row.locale) }}</template>
         </el-table-column>
         <el-table-column label="译文模板" min-width="320">
           <template #default="{ row }">
-            <el-input v-model="row.value" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" size="small" />
+            <el-input v-model="row.value" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" size="small" @input="markTransDirty(row)" />
           </template>
         </el-table-column>
         <el-table-column label="格式" width="110">
           <template #default="{ row }">
-            <el-select v-model="row.format" size="small">
+            <el-select v-model="row.format" size="small" @change="markTransDirty(row)">
               <el-option label="PLAIN" value="PLAIN" />
               <el-option label="ICU" value="ICU" />
             </el-select>
@@ -202,7 +209,7 @@
         <el-table-column label="操作" width="150">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="saveRowTranslation(row)">保存</el-button>
-            <el-button link type="success" size="small" :disabled="row.status === 'REVIEWED'" @click="reviewRow(row)">审校</el-button>
+            <el-button link type="success" size="small" :disabled="row.status === 'REVIEWED' && !row.dirty" @click="reviewRow(row)">审校</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -237,6 +244,7 @@ const queryParams = ref({ namespace: undefined, keyPrefix: '', pageNum: 1, pageS
 const form = ref({ translations: [] })
 const currentKeyId = ref(null)
 const transRows = ref([])
+const reviewingAll = ref(false)
 const selectedIds = ref([])
 const importOverwrite = ref(false)
 const route = useRoute()
@@ -366,14 +374,25 @@ function submitForm() {
   })
 }
 
+function mapTransRows(detail) {
+  return (detail.translations || []).map(t => ({
+    locale: t.locale, value: t.value, format: t.format || 'PLAIN', status: t.status, dirty: false
+  }))
+}
+
+const pendingReviewCount = computed(() => transRows.value.filter(r => r.status !== 'REVIEWED' || r.dirty).length)
+
+function markTransDirty(row) {
+  row.dirty = true
+  if (row.status === 'REVIEWED') row.status = 'DRAFT'
+}
+
 async function openTranslations(row) {
   try {
     const detail = await getKey(row.id)
     currentKeyId.value = detail.id
     transTitle.value = `译文管理 · ${detail.fullKey}`
-    transRows.value = (detail.translations || []).map(t => ({
-      locale: t.locale, value: t.value, format: t.format || 'PLAIN', status: t.status
-    }))
+    transRows.value = mapTransRows(detail)
     transOpen.value = true
   } catch (e) {
     // ignore
@@ -383,7 +402,7 @@ async function openTranslations(row) {
 async function saveRowTranslation(row) {
   try {
     const updated = await upsertTranslation(currentKeyId.value, row.locale, { value: row.value, format: row.format })
-    transRows.value = (updated.translations || []).map(t => ({ locale: t.locale, value: t.value, format: t.format || 'PLAIN', status: t.status }))
+    transRows.value = mapTransRows(updated)
     ElMessage.success('已保存')
     getList()
   } catch (e) {
@@ -393,12 +412,57 @@ async function saveRowTranslation(row) {
 
 async function reviewRow(row) {
   try {
+    const value = String(row.value == null ? '' : row.value).trim()
+    if (!value) {
+      ElMessage.warning('译文为空，无法审校')
+      return
+    }
+    if (row.dirty) {
+      const saved = await upsertTranslation(currentKeyId.value, row.locale, { value: row.value, format: row.format })
+      transRows.value = mapTransRows(saved)
+    }
     const updated = await reviewTranslation(currentKeyId.value, row.locale)
-    transRows.value = (updated.translations || []).map(t => ({ locale: t.locale, value: t.value, format: t.format || 'PLAIN', status: t.status }))
+    transRows.value = mapTransRows(updated)
     ElMessage.success('已审校')
     getList()
   } catch (e) {
     // ignore
+  }
+}
+
+async function reviewAllTranslations() {
+  const pending = transRows.value.filter(r => r.status !== 'REVIEWED' || r.dirty)
+  if (!pending.length) {
+    ElMessage.info('全部译文已审校')
+    return
+  }
+  const emptyCount = pending.filter(r => !String(r.value == null ? '' : r.value).trim()).length
+  if (emptyCount > 0) {
+    ElMessage.warning(`有 ${emptyCount} 条译文为空，请先填写后再一键审校`)
+    return
+  }
+  reviewingAll.value = true
+  try {
+    let ok = 0
+    let failed = 0
+    for (const row of pending) {
+      try {
+        if (row.dirty) {
+          const saved = await upsertTranslation(currentKeyId.value, row.locale, { value: row.value, format: row.format })
+          transRows.value = mapTransRows(saved)
+        }
+        const updated = await reviewTranslation(currentKeyId.value, row.locale)
+        transRows.value = mapTransRows(updated)
+        ok++
+      } catch (e) {
+        failed++
+      }
+    }
+    if (ok > 0) getList()
+    if (failed > 0) ElMessage.warning(`一键审校完成：成功 ${ok} 条，失败 ${failed} 条`)
+    else ElMessage.success(`一键审校完成：已审校 ${ok} 条译文`)
+  } finally {
+    reviewingAll.value = false
   }
 }
 
@@ -540,6 +604,16 @@ onMounted(async () => {
 }
 .trans-empty {
   color: #c0c4cc;
+  font-size: 12px;
+}
+.trans-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.trans-toolbar-tip {
+  color: #909399;
   font-size: 12px;
 }
 </style>
