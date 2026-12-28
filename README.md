@@ -8,11 +8,11 @@
 |---|---|
 | `wrench-i18n-console-admin` | 启动入口 `vip.changpeng.myi18n.console.WrenchI18nConsoleApplication`，端口 8080，聚合配置 |
 | `wrench-i18n-console-framework` | 安全、数据源、缓存、Web 配置（已放开 `/inner/v1/distribution/**`） |
-| `wrench-i18n-console-system` | 保留的用户/角色/菜单/日志/配置/部门/岗位服务（页面已按最小壳清理） |
+| `wrench-i18n-console-system` | 保留的用户/角色/菜单/日志/配置服务（页面已按最小壳清理） |
 | `wrench-i18n-console-common` | 通用工具与实体 |
 | 核心库（外部依赖） | `wrench-i18n-types/domain/api/case/infrastructure/trigger` 提供国际化控制面 |
 
-已移除：定时任务与代码生成模块及对应启动依赖；字典/通知页面与控制器；部门/岗位/参数/公告/监控/工具等管理页面（底层部门/岗位/参数服务保留，供保留的用户/角色/登录流程使用）。
+已移除：定时任务与代码生成模块及对应启动依赖；字典/通知页面与控制器；部门/岗位/数据权限（组织树、归属部门、岗位、角色数据范围）全部清理，仅保留用户/角色/菜单/日志/参数；部门、岗位及数据权限相关表与列由 Flyway V7 删除，代码生成器遗留表由 V6 删除。
 
 ## 运行配置（环境变量）
 
@@ -49,6 +49,9 @@
 - `V3__release_approval_and_emergency.sql`：生效指针应急原因/到期时间字段、发布审批与定时发布表 `i18n_release_approval`、发布审批按钮权限（`i18n:release:approve`）；
 - `V4__force_password_change.sql`：种子默认密码账号（`admin`/`ry`）清空 `pwd_update_date`，首次登录强制修改密码；
 - `V5__collab_multi_scope.sql`：发布作用域表 `i18n_scope`、`i18n_release.scope`、术语库 `i18n_glossary`、审校任务 `i18n_review_task`、菜单 `翻译协作`/`发布作用域` 及按钮权限；
+- `V6__drop_unused_gen_tables.sql`：删除遗留的若依代码生成器表 `gen_table`、`gen_table_column`（代码生成模块已移除）；
+- `V7__drop_dept_post_data_scope.sql`：删除部门/岗位/数据权限表 `sys_dept`、`sys_role_dept`、`sys_post`、`sys_user_post`，以及 `sys_user.dept_id`、`sys_role.data_scope`/`dept_check_strictly`、`sys_oper_log.dept_name`；
+- `V8__locale_remark.sql`：`i18n_locale` 新增 `remark` 列（中文说明），并为已有语言补充中文说明；
 - 后续表结构变更只需新增 `V{n}__xxx.sql`，不要直接改已发布的迁移。
 
 迁移规则：空库启动自动执行 V1→最新；已有库（无 `flyway_schema_history`）自动 baseline 到 V1 后执行增量，不会重跑 `V1` 中的建表/删表语句。启动前只需保证 MySQL 存在空库 `wrench_i18n_console`：
