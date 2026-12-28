@@ -25,6 +25,35 @@
 
       </template>
 
+      <el-popover placement="bottom-end" :width="380" trigger="click" v-model:visible="msgVisible" @show="loadMessages">
+        <template #reference>
+          <div class="right-menu-item hover-effect msg-bell">
+            <el-badge :value="unreadCount" :max="99" :hidden="unreadCount === 0">
+              <el-icon :size="18"><Bell /></el-icon>
+            </el-badge>
+          </div>
+        </template>
+        <div class="msg-panel">
+          <div class="msg-head">
+            <span>站内消息</span>
+            <el-button link type="primary" size="small" :disabled="unreadCount === 0" @click="handleReadAll">全部已读</el-button>
+          </div>
+          <div v-if="!messages.length" class="msg-empty">暂无消息</div>
+          <div v-else class="msg-list">
+            <div v-for="m in messages" :key="m.id" class="msg-item" :class="{ unread: !m.read }" @click="handleMessageClick(m)">
+              <div class="msg-title">
+                <span v-if="!m.read" class="msg-dot"></span>{{ m.title }}
+              </div>
+              <div class="msg-content">{{ m.content }}</div>
+              <div class="msg-bottom">
+                <span>{{ m.updateTime || m.createTime }}</span>
+                <span v-if="m.read" class="msg-read">已读</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </el-popover>
+
       <el-dropdown @command="handleCommand" class="avatar-container right-menu-item hover-effect" trigger="hover">
         <div class="avatar-wrapper">
           <img :src="userStore.avatar" class="user-avatar" />
@@ -49,7 +78,10 @@
 </template>
 
 <script setup>
+import { ref, onMounted, onUnmounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
+import { Bell } from '@element-plus/icons-vue'
+import { listMessages, getUnreadMessageCount, markMessageRead, markAllMessagesRead } from '@/api/i18n'
 import Breadcrumb from '@/components/Breadcrumb'
 import TopNav from './TopNav'
 import TopBar from './TopBar'
@@ -66,6 +98,65 @@ const router = useRouter()
 const appStore = useAppStore()
 const userStore = useUserStore()
 const settingsStore = useSettingsStore()
+
+// ==================== 站内消息 ====================
+const msgVisible = ref(false)
+const messages = ref([])
+const unreadCount = ref(0)
+let msgTimer = null
+
+async function loadUnread() {
+  try {
+    const res = await getUnreadMessageCount()
+    unreadCount.value = (res && res.count) || 0
+  } catch (e) {
+    // ignore
+  }
+}
+
+async function loadMessages() {
+  try {
+    messages.value = (await listMessages({ limit: 20 })) || []
+  } catch (e) {
+    messages.value = []
+  }
+  await loadUnread()
+}
+
+async function handleMessageClick(m) {
+  if (!m.read) {
+    try {
+      await markMessageRead(m.id)
+      m.read = true
+      unreadCount.value = Math.max(0, unreadCount.value - 1)
+    } catch (e) {
+      // ignore
+    }
+  }
+  if (m.bizType === 'REVIEW_TASK') {
+    msgVisible.value = false
+    router.push({ path: '/i18n/collab', query: { tab: 'tasks' } })
+  }
+}
+
+async function handleReadAll() {
+  try {
+    await markAllMessagesRead()
+    messages.value = messages.value.map(m => ({ ...m, read: true }))
+    unreadCount.value = 0
+  } catch (e) {
+    // ignore
+  }
+}
+
+onMounted(() => {
+  loadUnread()
+  msgTimer = setInterval(loadUnread, 30000)
+})
+
+onUnmounted(() => {
+  if (msgTimer) clearInterval(msgTimer)
+})
 
 function toggleSideBar() {
   appStore.toggleSideBar()
@@ -236,6 +327,12 @@ async function toggleTheme(event) {
       }
     }
 
+    .msg-bell {
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+    }
+
     .avatar-container {
       margin-right: 0px;
       padding-right: 0px;
@@ -271,5 +368,62 @@ async function toggleTheme(event) {
       }
     }
   }
+}
+
+.msg-panel .msg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.msg-panel .msg-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+.msg-panel .msg-item {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--el-border-color-lighter, #ebeef5);
+  cursor: pointer;
+  border-radius: 4px;
+}
+.msg-panel .msg-item:hover {
+  background: var(--el-fill-color-light, #f5f7fa);
+}
+.msg-panel .msg-item.unread .msg-title {
+  font-weight: 600;
+}
+.msg-panel .msg-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.msg-panel .msg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f56c6c;
+  flex-shrink: 0;
+}
+.msg-panel .msg-content {
+  font-size: 12px;
+  color: #606266;
+  line-height: 1.5;
+  word-break: break-all;
+}
+.msg-panel .msg-bottom {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #909399;
+}
+.msg-panel .msg-empty {
+  text-align: center;
+  color: #909399;
+  padding: 24px 0;
+  font-size: 13px;
 }
 </style>

@@ -188,6 +188,19 @@ export function cancelReviewTask(id) {
   return request({ url: `${BASE}/collab/review-tasks/${id}/cancel`, method: 'post' })
 }
 
+export function listMessages(params) {
+  return request({ url: `${BASE}/collab/messages`, method: 'get', params })
+}
+export function getUnreadMessageCount() {
+  return request({ url: `${BASE}/collab/messages/unread-count`, method: 'get' })
+}
+export function markMessageRead(id) {
+  return request({ url: `${BASE}/collab/messages/${id}/read`, method: 'post' })
+}
+export function markAllMessagesRead() {
+  return request({ url: `${BASE}/collab/messages/read-all`, method: 'post' })
+}
+
 export function getDashboardOverview(scope) {
   return request({ url: `${BASE}/dashboard/overview`, method: 'get', params: { scope } })
 }

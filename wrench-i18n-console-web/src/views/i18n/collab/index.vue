@@ -196,7 +196,7 @@
                     title="请先选择命名空间和目标语言，再勾选需要审校的译文" />
           <div style="margin-top: 10px">
             <el-button type="primary" v-hasPermi="['i18n:collab:task']" :loading="taskSubmitting" @click="submitTask">分配任务</el-button>
-            <span class="pending-tip" style="margin-left: 8px">未填写标题时自动生成「命名空间 / 语言 审校任务」；多选语言会按语言拆成多个任务</span>
+            <span class="pending-tip" style="margin-left: 8px">未填写标题时自动生成「命名空间 / 语言 审校任务」；多选语言会按语言拆成多个任务；分配后会给负责人发站内消息，截止前定时提醒，完成后停止提醒</span>
           </div>
         </el-card>
 
@@ -275,7 +275,7 @@
 <script setup name="I18nCollab">
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import {
   listGlossary, saveGlossaryTerm, deleteGlossaryTerm, searchMemory, machineTranslate,
   listReviewTasks, getReviewTaskStats, createReviewTask, completeReviewTask, cancelReviewTask,
@@ -284,7 +284,8 @@ import {
 import { listUser } from '@/api/system/user'
 
 const router = useRouter()
-const activeTab = ref('glossary')
+const route = useRoute()
+const activeTab = ref(route.query.tab ? String(route.query.tab) : 'glossary')
 const loading = ref(false)
 const glossaryQuery = ref({ namespace: '', locale: '' })
 const glossary = ref([])
@@ -704,6 +705,10 @@ function goToTaskKeys(row) {
   }
   router.push({ path: '/i18n/keys', query: { namespace: row.namespace || '', focusKeys: keys.join(','), locale: row.locale || '' } })
 }
+
+watch(() => route.query.tab, (tab) => {
+  if (tab) activeTab.value = String(tab)
+})
 
 watch(activeTab, (tab) => {
   if (tab === 'tasks') {
