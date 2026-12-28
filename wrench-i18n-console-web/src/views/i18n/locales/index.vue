@@ -9,6 +9,7 @@
     <el-table v-loading="loading" :data="list" border>
       <el-table-column label="语言标签" prop="localeTag" width="140" />
       <el-table-column label="显示名" prop="displayName" width="140" />
+      <el-table-column label="说明" prop="remark" min-width="150" show-overflow-tooltip />
       <el-table-column label="别名" prop="aliasCodes" min-width="160" show-overflow-tooltip />
       <el-table-column label="回退" prop="fallback" width="120" />
       <el-table-column label="方向" prop="direction" width="90" />
@@ -34,12 +35,15 @@
         <el-form-item label="显示名">
           <el-input v-model="form.displayName" placeholder="如 简体中文 / English" />
         </el-form-item>
+        <el-form-item label="说明">
+          <el-input v-model="form.remark" maxlength="255" placeholder="中文说明，如 日语 / 繁体中文（台湾）" />
+        </el-form-item>
         <el-form-item label="别名">
           <el-input v-model="form.aliasCodes" placeholder="逗号分隔，如 CN,zh-Hans-CN" />
         </el-form-item>
         <el-form-item label="回退语言">
           <el-select v-model="form.fallback" clearable  style="width: 100%">
-            <el-option v-for="item in list" :key="item.localeTag" :label="item.localeTag" :value="item.localeTag" />
+            <el-option v-for="item in list" :key="item.localeTag" :label="localeLabel(item)" :value="item.localeTag" />
           </el-select>
         </el-form-item>
         <el-form-item label="文字方向">
@@ -75,6 +79,13 @@ const isEdit = ref(false)
 const list = ref([])
 const formRef = ref()
 const form = ref({})
+
+// 回退下拉展示「标签 · 说明」，未维护说明时退回显示名
+function localeLabel(item) {
+  if (!item) return ''
+  const note = item.remark || item.displayName
+  return note ? `${item.localeTag} · ${note}` : item.localeTag || ''
+}
 const rules = {
   localeTag: [{ required: true, message: '请输入语言标签', trigger: 'blur' }]
 }
@@ -89,7 +100,7 @@ async function getList() {
 }
 
 function handleAdd() {
-  form.value = { localeTag: '', aliasCodes: '', fallback: '', direction: 'ltr', enabled: true, displayName: '', sort: list.value.length + 1 }
+  form.value = { localeTag: '', aliasCodes: '', fallback: '', direction: 'ltr', enabled: true, displayName: '', remark: '', sort: list.value.length + 1 }
   isEdit.value = false
   open.value = true
   if (formRef.value) formRef.value.clearValidate()
