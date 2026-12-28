@@ -55,7 +55,8 @@
             </el-select>
           </el-form-item>
           <el-form-item label="目标语言">
-            <el-select v-model="mtQuery.targetLocale" filterable style="width: 200px">
+            <el-select v-model="mtQuery.targetLocales" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="2"
+                       placeholder="可多选，一条原文翻成多种语言" style="width: 300px">
               <el-option v-for="l in enabledLocales" :key="l.localeTag" :label="localeLabel(l.localeTag)" :value="l.localeTag" />
             </el-select>
           </el-form-item>
@@ -81,30 +82,29 @@
           <div class="result-note">{{ mtResult && mtResult.note }}</div>
           <div style="margin-bottom: 8px">
             <el-button type="success" size="small" v-hasPermi="['i18n:translation:edit']" @click="saveAllMtRows">
-              全部写入词条译文（{{ mtQuery.targetLocale }}）
+              全部写入词条译文（{{ mtColumns.length }} 种语言）
             </el-button>
             <span class="mt-tip">写入后为草稿状态，需在「词条与译文」中审校</span>
           </div>
           <el-table :data="mtRows" border>
             <el-table-column type="index" width="50" />
             <el-table-column label="原文" prop="source" min-width="180" />
-            <el-table-column label="机翻结果（可编辑后写入）" min-width="220">
-              <template #default="{ row }">
-                <el-input v-model="row.target" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" size="small" :disabled="row.saved" />
-              </template>
-            </el-table-column>
             <el-table-column label="写入词条" width="280">
               <template #default="{ row }">
-                <el-select v-model="row.keyId" filterable clearable placeholder="选择要写入的词条" size="small" style="width: 100%" :disabled="row.saved">
+                <el-select v-model="row.keyId" filterable clearable placeholder="选择要写入的词条" size="small" style="width: 100%">
                   <el-option v-for="k in allKeys" :key="k.id" :label="k.fullKey" :value="k.id" />
                 </el-select>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="100">
+            <el-table-column v-for="loc in mtColumns" :key="loc" :label="localeLabel(loc)" min-width="220">
               <template #default="{ row }">
-                <el-tag v-if="row.saved" type="success" size="small">已写入</el-tag>
-                <el-button v-else link type="primary" size="small" v-hasPermi="['i18n:translation:edit']"
-                           :loading="row.saving" @click="saveMtRow(row)">写入译文</el-button>
+                <el-input v-model="row.cells[loc].target" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }"
+                          size="small" :disabled="row.cells[loc].saved" />
+                <div class="cell-actions">
+                  <el-tag v-if="row.cells[loc].saved" type="success" size="small">已写入</el-tag>
+                  <el-button v-else link type="primary" size="small" v-hasPermi="['i18n:translation:edit']"
+                             :loading="row.cells[loc].saving" @click="saveMtCell(row, loc)">写入译文</el-button>
+                </div>
               </template>
             </el-table-column>
           </el-table>
@@ -197,10 +197,12 @@ const glossaryForm = ref({})
 const memQuery = ref({ text: '', sourceLocale: 'zh-CN', targetLocale: 'en-US' })
 const memoryHits = ref([])
 
-const mtQuery = ref({ sourceLocale: 'zh-CN', targetLocale: 'en-US', text: '' })
+const mtQuery = ref({ sourceLocale: 'zh-CN', targetLocales: ['en-US'], text: '' })
 const mtLoading = ref(false)
 const mtResult = ref(null)
 const mtRows = ref([])
+// 本次机翻使用的目标语言快照，决定结果表格的动态列
+const mtColumns = ref([])
 const locales = ref([])
 const allKeys = ref([])
 const mtPickKeyIds = ref([])
@@ -324,79 +326,103 @@ async function runMt() {
     ElMessage.warning('请每行输入一条原文')
     return
   }
-  if (!mtQuery.value.sourceLocale || !mtQuery.value.targetLocale) {
-    ElMessage.warning('请选择源语言和目标语言')
+  if (!mtQuery.value.sourceLocale || !mtQuery.value.targetLocales.length) {
+    ElMessage.warning('请选择源语言和目标语言（可多选）')
     return
   }
+  const targets = [...new Set(mtQuery.value.targetLocales)]
   mtLoading.value = true
   try {
-    const result = await machineTranslate({
-      sourceLocale: mtQuery.value.sourceLocale,
-      targetLocale: mtQuery.value.targetLocale,
-      texts
+    const resultByLocale = {}
+    const failed = []
+    // 逐语言调用，避免触发机翻侧 QPS 限流
+    for (const locale of targets) {
+      try {
+        const result = await machineTranslate({
+          sourceLocale: mtQuery.value.sourceLocale,
+          targetLocale: locale,
+          texts
+        })
+        resultByLocale[locale] = (result && result.translations) || []
+      } catch (e) {
+        failed.push(locale)
+      }
+    }
+    if (failed.length) {
+      ElMessage.warning(`${failed.join('、')} 机翻失败，请稍后重试或检查机翻配置`)
+    }
+    const okLocales = targets.filter(loc => !failed.includes(loc))
+    if (!okLocales.length) return
+    mtColumns.value = okLocales
+    mtResult.value = { note: `共 ${texts.length} 条原文 × ${okLocales.length} 种目标语言，机翻结果仅供译员参考，请审校后写入词条译文` }
+    mtRows.value = texts.map((source, i) => {
+      const cells = {}
+      for (const loc of okLocales) {
+        cells[loc] = { target: (resultByLocale[loc] || [])[i] || '', saved: false, saving: false }
+      }
+      return { source, keyId: guessKeyId(source), cells }
     })
-    mtResult.value = result
-    const translations = (result && result.translations) || []
-    mtRows.value = texts.map((source, i) => ({
-      source,
-      target: translations[i] || '',
-      keyId: guessKeyId(source),
-      saved: false,
-      saving: false
-    }))
   } finally {
     mtLoading.value = false
   }
 }
 
-async function saveMtRow(row, silent = false) {
+async function saveMtCell(row, locale, silent = false) {
+  const cell = row.cells[locale]
   if (!row.keyId) {
     ElMessage.warning('请先选择要写入的词条')
     return false
   }
-  const value = (row.target || '').trim()
+  const value = (cell.target || '').trim()
   if (!value) {
     ElMessage.warning('机翻结果为空，无法写入')
     return false
   }
-  if (!mtQuery.value.targetLocale) {
-    ElMessage.warning('请选择目标语言')
-    return false
-  }
-  row.saving = true
+  cell.saving = true
   try {
-    await upsertTranslation(row.keyId, mtQuery.value.targetLocale, { value, format: 'PLAIN', source: 'MT' })
-    row.saved = true
+    await upsertTranslation(row.keyId, locale, { value, format: 'PLAIN', source: 'MT' })
+    cell.saved = true
     const key = allKeys.value.find(k => k.id === row.keyId)
     if (key) {
-      const rest = (key.translations || []).filter(t => t.locale !== mtQuery.value.targetLocale)
-      rest.push({ locale: mtQuery.value.targetLocale, value, status: 'DRAFT', format: 'PLAIN' })
+      const rest = (key.translations || []).filter(t => t.locale !== locale)
+      rest.push({ locale, value, status: 'DRAFT', format: 'PLAIN' })
       key.translations = rest
     }
     if (!silent) {
-      ElMessage.success(`已写入 ${key ? key.fullKey : '词条'} 的 ${mtQuery.value.targetLocale} 译文（草稿）`)
+      ElMessage.success(`已写入 ${key ? key.fullKey : '词条'} 的 ${locale} 译文（草稿）`)
     }
     return true
   } finally {
-    row.saving = false
+    cell.saving = false
   }
 }
 
 async function saveAllMtRows() {
-  const pending = mtRows.value.filter(r => !r.saved)
-  if (!pending.length) {
+  const pendingCells = []
+  const noKeyRows = []
+  for (const row of mtRows.value) {
+    const pending = mtColumns.value.filter(loc => !row.cells[loc].saved)
+    if (!pending.length) continue
+    if (!row.keyId) {
+      noKeyRows.push(row.source)
+      continue
+    }
+    for (const loc of pending) {
+      if ((row.cells[loc].target || '').trim()) pendingCells.push({ row, loc })
+    }
+  }
+  if (!pendingCells.length && !noKeyRows.length) {
     ElMessage.info('没有待写入的译文')
     return
   }
-  const noKey = pending.filter(r => !r.keyId)
-  if (noKey.length) {
-    ElMessage.warning(`还有 ${noKey.length} 条未选择写入词条，请先选择后再全部写入`)
+  if (noKeyRows.length) {
+    ElMessage.warning(`还有 ${noKeyRows.length} 条原文未选择写入词条，请先选择后再全部写入`)
     return
   }
   let ok = 0
-  for (const row of pending) {
+  for (const { row, loc } of pendingCells) {
     try {
-      if (await saveMtRow(row, true)) ok++
+      if (await saveMtCell(row, loc, true)) ok++
     } catch (e) {
       // 单条失败继续处理其余，错误由请求拦截器提示
     }
@@ -461,5 +487,6 @@ onMounted(async () => {
 .mt-result { margin-top: 12px; }
 .result-note { color: #e6a23c; font-size: 12px; margin-bottom: 8px; }
 .mt-tip { margin-left: 8px; color: #909399; font-size: 12px; }
+.cell-actions { margin-top: 4px; text-align: right; }
 .stats-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 </style>
