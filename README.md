@@ -54,6 +54,7 @@
 - `V6__drop_unused_gen_tables.sql`：删除遗留的若依代码生成器表 `gen_table`、`gen_table_column`（代码生成模块已移除）；
 - `V7__drop_dept_post_data_scope.sql`：删除部门/岗位/数据权限表 `sys_dept`、`sys_role_dept`、`sys_post`、`sys_user_post`，以及 `sys_user.dept_id`、`sys_role.data_scope`/`dept_check_strictly`、`sys_oper_log.dept_name`；
 - `V8__locale_remark.sql`：`i18n_locale` 新增 `remark` 列（中文说明），并为已有语言补充中文说明；
+- `V9__review_task_key_ids.sql`：审校任务表 `i18n_review_task` 新增 `key_ids` 列（关联待审校词条 ID，逗号分隔），用于勾选具体译文并统计审校进度；
 - 后续表结构变更只需新增 `V{n}__xxx.sql`，不要直接改已发布的迁移。
 
 迁移规则：空库启动自动执行 V1→最新；已有库（无 `flyway_schema_history`）自动 baseline 到 V1 后执行增量，不会重跑 `V1` 中的建表/删表语句。启动前只需保证 MySQL 存在空库 `wrench_i18n_console`：
@@ -131,7 +132,7 @@ CI 见 `.github/workflows/ci.yml`（配置私服 Secrets 时自动从私服取�
 ## 页面能力
 
 - 登录安全：首次登录/被重置密码后强制修改初始密码（后端 403 拦截 + 路由守卫跳转个人中心），改密成功后才可使用其他功能；
-- 翻译协作：术语库（增删改查、优选术语发布校验）、翻译记忆（按原文匹配已有译文）、机翻（调用机翻接口并提示需人工审校）、审校任务分配/完成/取消与统计；
+- 翻译协作：术语库（增删改查、优选术语发布校验）、翻译记忆（按原文匹配已有译文）、机翻（调用机翻接口并提示需人工审校）、审校任务按「命名空间 + 语言」从草稿译文中勾选具体词条后指派给用户，列表展示关联词条与实时审校进度（已审校/总数），支持完成/取消与统计；
 - 发布作用域：多品牌/租户独立发布、回滚、审批、应急与差异对比（发布页选择作用域，独立管理页维护作用域，default 不可停用/删除）；
 - 词条页新增「导出常量」：TypeScript / Java / JSON 生成 key 常量，供使用侧 SDK 或 CI 静态校验使用；
 - 词条与译文：新增/编辑/废弃、逐条或批量审校、批量废弃、按语言复制译文、CSV/JSON 导出与导入（可勾选覆盖已有）、导出带 BOM 兼容 Excel；
