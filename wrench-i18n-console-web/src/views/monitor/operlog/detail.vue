@@ -30,11 +30,8 @@
       <div class="detail-card">
         <div class="detail-card-title"><el-icon><User /></el-icon> 操作人员</div>
         <el-row class="detail-row">
-          <el-col :span="12">
+          <el-col :span="24">
             <div class="detail-item"><span class="detail-label">操作人员</span><span class="detail-value">{{ form.operName }}</span></div>
-          </el-col>
-          <el-col :span="12" v-if="form.deptName">
-            <div class="detail-item"><span class="detail-label">所属部门</span><span class="detail-value">{{ form.deptName }}</span></div>
           </el-col>
         </el-row>
         <el-row class="detail-row">

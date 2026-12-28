@@ -18,7 +18,6 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.multipart.MultipartFile;
 import com.alibaba.fastjson2.JSON;
 import vip.changpeng.myi18n.console.common.annotation.Log;
-import vip.changpeng.myi18n.console.common.core.domain.entity.SysUser;
 import vip.changpeng.myi18n.console.common.core.domain.model.LoginUser;
 import vip.changpeng.myi18n.console.common.core.text.Convert;
 import vip.changpeng.myi18n.console.common.enums.BusinessStatus;
@@ -102,11 +101,6 @@ public class LogAspect
             if (loginUser != null)
             {
                 operLog.setOperName(loginUser.getUsername());
-                SysUser currentUser = loginUser.getUser();
-                if (StringUtils.isNotNull(currentUser) && StringUtils.isNotNull(currentUser.getDept()))
-                {
-                    operLog.setDeptName(currentUser.getDept().getDeptName());
-                }
             }
 
             if (e != null)

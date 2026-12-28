@@ -521,9 +521,9 @@ class ConsoleSidecarE2ETest {
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
             statement.executeUpdate(
-                    "insert into sys_user (dept_id, user_name, nick_name, user_type, email, phonenumber, sex, avatar,"
+                    "insert into sys_user (user_name, nick_name, user_type, email, phonenumber, sex, avatar,"
                             + " password, status, del_flag, pwd_update_date, create_by, create_time, remark)"
-                            + " select dept_id, '" + username + "', '" + nickName + "', user_type, email, phonenumber,"
+                            + " select '" + username + "', '" + nickName + "', user_type, email, phonenumber,"
                             + " sex, avatar, password, '0', '0', now(), 'admin', now(), 'e2e'"
                             + " from sys_user where user_name='admin'");
             statement.executeUpdate(
