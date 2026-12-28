@@ -71,7 +71,7 @@
           <el-table-column label="语言" width="160">
             <template #default="{ row }">
               <el-select v-model="row.locale" size="small" filterable allow-create style="width: 100%">
-                <el-option v-for="l in locales" :key="l.localeTag" :label="l.localeTag" :value="l.localeTag" />
+                <el-option v-for="l in locales" :key="l.localeTag" :label="localeLabel(l.localeTag)" :value="l.localeTag" />
               </el-select>
             </template>
           </el-table-column>
@@ -108,6 +108,14 @@ const namespaces = ref([])
 const locales = ref([])
 const formRef = ref()
 const form = ref({ entries: [] })
+
+// 下拉统一展示「标签 · 说明」，未维护说明时退回显示名，再退回标签
+function localeLabel(tag) {
+  if (!tag) return ''
+  const item = locales.value.find(l => l.localeTag === tag)
+  const note = item && (item.remark || item.displayName)
+  return note ? `${tag} · ${note}` : tag
+}
 const rules = {
   id: [{ required: true, message: '请输入映射集 ID', trigger: 'blur' }],
   namespace: [{ required: true, message: '请选择命名空间', trigger: 'change' }]
