@@ -47,7 +47,7 @@
 
       <el-tab-pane label="机翻" name="mt">
         <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 10px"
-                  title="机翻结果仅供译员参考，必须人工审校并保存译文后才能发布；需在控制台配置 wrench.i18n.control.collab.mt.endpoint。" />
+                  title="机翻结果仅供译员参考，必须人工审校并保存译文后才能发布；需在控制台配置 wrench.i18n.control.collab.mt：provider=baidu 时填百度翻译 APP ID/密钥（app-id/secret-key），provider=http 时填机翻接口 endpoint。" />
         <el-form :inline="true">
           <el-form-item label="源语言"><el-input v-model="mtQuery.sourceLocale" style="width: 100px" /></el-form-item>
           <el-form-item label="目标语言"><el-input v-model="mtQuery.targetLocale" style="width: 100px" /></el-form-item>
@@ -104,7 +104,9 @@
               <el-tag :type="row.status === 'DONE' ? 'success' : (row.status === 'PENDING' ? 'warning' : 'info')">{{ row.status }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="截止" prop="dueDate" width="170" />
+          <el-table-column label="截止" prop="dueDate" width="170">
+            <template #default="{ row }">{{ formatBeijingTime(row.dueDate) || '-' }}</template>
+          </el-table-column>
           <el-table-column label="说明" prop="note" min-width="160" show-overflow-tooltip />
           <el-table-column label="操作" width="150" fixed="right">
             <template #default="{ row }">

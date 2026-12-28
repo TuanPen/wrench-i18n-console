@@ -27,7 +27,9 @@
 | `I18N_SIMULATE_CONNECT_TIMEOUT_MS` | `1000` | 转换模拟连接数据面超时（毫秒） |
 | `I18N_SIMULATE_MAX_RETRIES` | `2` | 转换模拟失败重试次数（总尝试 = 1 + 重试数；仅对超时、连接失败、429/5xx 重试） |
 | `I18N_SIMULATE_RETRY_BACKOFF_MS` | `100` | 转换模拟重试退避基数（第 n 次等待 n × backoff） |
-| `I18N_MT_ENDPOINT` / `I18N_MT_API_KEY` / `I18N_MT_TIMEOUT_MS` | 空 / 空 / `3000` | 翻译协作机翻接口（`wrench.i18n.control.collab.mt.*`）：POST `{sourceLocale,targetLocale,texts}` 返回 `{translations:[]}`；为空时机翻页提示未配置 |
+| `I18N_MT_PROVIDER` | `http` | 翻译协作机翻提供方（`wrench.i18n.control.collab.mt.provider`）：`http`=通用机翻接口，`baidu`=百度翻译通用文本翻译 |
+| `I18N_MT_ENDPOINT` / `I18N_MT_API_KEY` / `I18N_MT_TIMEOUT_MS` | 空 / 空 / `3000` | `provider=http` 时的机翻接口（POST `{sourceLocale,targetLocale,texts}` 返回 `{translations:[]}`）；为空时机翻页提示未配置；`provider=baidu` 时 endpoint 留空走 `https://fanyi-api.baidu.com/api/trans/vip/translate` |
+| `I18N_MT_APP_ID` / `I18N_MT_SECRET_KEY` | 空 / 空 | `provider=baidu` 时的百度翻译开放平台 APP ID 与密钥（在 `https://fanyi-api.baidu.com/manage/developer` 申请并开通「通用文本翻译」）；未配置时机翻调用报未配置 |
 | `I18N_DISTRIBUTION_TYPE` | `local` | 分发产物存储：`local` 或 `s3`（MinIO/S3 兼容） |
 | `I18N_DISTRIBUTION_DIR` | `./data/distribution` | local 模式产物目录 |
 | `I18N_DISTRIBUTION_STRICT` | `false` | `true` 时 `local` 模式拒绝启动（多实例部署强制 s3/共享卷）；默认 local 启动会打印单实例警告 |
