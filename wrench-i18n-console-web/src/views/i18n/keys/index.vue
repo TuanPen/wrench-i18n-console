@@ -46,6 +46,7 @@
       <el-table-column type="selection" width="44" />
       <el-table-column label="ID" prop="id" width="70" />
       <el-table-column label="完整 Key" prop="fullKey" min-width="240" show-overflow-tooltip />
+      <el-table-column label="命名空间" prop="namespace" width="120" show-overflow-tooltip />
       <el-table-column label="类型" prop="keyType" width="110" />
       <el-table-column label="状态" prop="lifecycle" width="100">
         <template #default="{ row }">
@@ -74,7 +75,9 @@
         </template>
       </el-table-column>
       <el-table-column label="说明" prop="description" min-width="160" show-overflow-tooltip />
-      <el-table-column label="更新时间" prop="updateTime" width="170" />
+      <el-table-column label="更新时间" prop="updateTime" width="170">
+        <template #default="{ row }">{{ formatBeijingTime(row.updateTime) }}</template>
+      </el-table-column>
       <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
