@@ -42,6 +42,9 @@
       </el-form-item>
     </el-form>
 
+    <el-alert v-if="focusKeySet.length" type="info" show-icon style="margin-bottom: 10px"
+              :title="`当前仅显示审校任务关联的 ${focusKeySet.length} 个词条${focusLocale ? '（语言：' + focusLocale + '）' : ''}`"
+              @close="clearFocusKeys" />
     <el-table ref="tableRef" v-loading="loading" :data="pagedList" border @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="44" />
       <el-table-column label="ID" prop="id" width="70" />
@@ -246,6 +249,8 @@ const currentKeyId = ref(null)
 const transRows = ref([])
 const reviewingAll = ref(false)
 const selectedIds = ref([])
+const focusKeySet = ref([])
+const focusLocale = ref('')
 const importOverwrite = ref(false)
 const route = useRoute()
 
@@ -273,6 +278,9 @@ function draftCount(row) {
 }
 
 const filteredList = computed(() => {
+  if (focusKeySet.value.length) {
+    return list.value.filter(k => focusKeySet.value.includes(k.fullKey))
+  }
   const prefix = (queryParams.value.keyPrefix || '').trim().toLowerCase()
   if (!prefix) return list.value
   return list.value.filter(k => (k.fullKey || '').toLowerCase().startsWith(prefix))
@@ -569,15 +577,36 @@ function handleCopyTranslations() {
   }).catch(() => {})
 }
 
+function clearFocusKeys() {
+  focusKeySet.value = []
+  focusLocale.value = ''
+  getList()
+}
+
 onMounted(async () => {
   await loadMeta()
-  getList()
+  const rawFocus = route.query.focusKeys ? String(route.query.focusKeys) : ''
+  const focusKeys = rawFocus.split(',').map(s => s.trim()).filter(Boolean)
+  const singleFocus = route.query.focusKey ? String(route.query.focusKey) : ''
+  if (singleFocus && !focusKeys.includes(singleFocus)) focusKeys.push(singleFocus)
+  if (route.query.namespace) queryParams.value.namespace = String(route.query.namespace)
+  if (route.query.locale) focusLocale.value = String(route.query.locale)
+  if (focusKeys.length) {
+    focusKeySet.value = focusKeys
+    queryParams.value.keyPrefix = ''
+  } else if (route.query.keyPrefix) {
+    queryParams.value.keyPrefix = String(route.query.keyPrefix)
+  }
+  await getList()
   if (route.query.action === 'add') {
     handleAdd({
       namespace: route.query.namespace ? String(route.query.namespace) : '',
       module: route.query.module ? String(route.query.module) : '',
       name: route.query.name ? String(route.query.name) : ''
     })
+  } else if (singleFocus || focusKeys.length === 1) {
+    const target = list.value.find(k => k.fullKey === (singleFocus || focusKeys[0]))
+    if (target) openTranslations(target)
   }
 })
 </script>

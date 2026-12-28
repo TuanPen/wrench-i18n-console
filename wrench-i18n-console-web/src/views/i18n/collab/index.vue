@@ -141,8 +141,8 @@
               </el-col>
               <el-col :span="6">
                 <el-form-item label="目标语言">
-                  <el-select v-model="taskForm.locale" filterable placeholder="选择语言" style="width: 100%"
-                             @change="handleTaskScopeChange">
+                  <el-select v-model="taskForm.targetLocales" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="2"
+                             placeholder="可多选，按语言分别生成任务" style="width: 100%" @change="handleTaskScopeChange">
                     <el-option v-for="l in enabledLocales" :key="l.localeTag" :label="localeLabel(l.localeTag)" :value="l.localeTag" />
                   </el-select>
                 </el-form-item>
@@ -176,14 +176,17 @@
 
           <div class="pending-head">
             <span class="pending-title">待审校译文（{{ pendingRows.length }} 条，已勾选 {{ pendingSelection.length }} 条）</span>
-            <span class="pending-tip">仅列出所选命名空间与语言下状态为草稿（DRAFT）的译文，勾选后随任务一起关联</span>
-            <el-button v-if="taskForm.namespace && taskForm.locale" size="small" @click="loadPendingKeys">刷新待审校</el-button>
+            <span class="pending-tip">仅列出所选命名空间与语言下状态为草稿（DRAFT）的译文；多语言会按语言分别生成审校任务</span>
+            <el-button v-if="taskForm.namespace && taskForm.targetLocales.length" size="small" @click="loadPendingKeys">刷新待审校</el-button>
           </div>
-          <el-table v-if="taskForm.namespace && taskForm.locale" ref="pendingTableRef" v-loading="pendingLoading"
-                    :data="pendingRows" size="small" border max-height="260" empty-text="该命名空间/语言下没有待审校的草稿译文"
+          <el-table v-if="taskForm.namespace && taskForm.targetLocales.length" ref="pendingTableRef" v-loading="pendingLoading"
+                    :data="pendingRows" size="small" border max-height="260" empty-text="所选命名空间/语言下没有待审校的草稿译文"
                     @selection-change="handlePendingSelection">
             <el-table-column type="selection" width="44" />
-            <el-table-column label="词条 Key" prop="fullKey" min-width="260" show-overflow-tooltip />
+            <el-table-column label="语言" width="160">
+              <template #default="{ row }">{{ localeLabel(row.locale) }}</template>
+            </el-table-column>
+            <el-table-column label="词条 Key" prop="fullKey" min-width="240" show-overflow-tooltip />
             <el-table-column label="草稿译文" prop="value" min-width="280" show-overflow-tooltip />
             <el-table-column label="状态" width="90">
               <template #default="{ row }"><el-tag size="small" type="warning">{{ row.status }}</el-tag></template>
@@ -193,7 +196,7 @@
                     title="请先选择命名空间和目标语言，再勾选需要审校的译文" />
           <div style="margin-top: 10px">
             <el-button type="primary" v-hasPermi="['i18n:collab:task']" :loading="taskSubmitting" @click="submitTask">分配任务</el-button>
-            <span class="pending-tip" style="margin-left: 8px">未填写标题时自动生成「命名空间 / 语言 审校任务」</span>
+            <span class="pending-tip" style="margin-left: 8px">未填写标题时自动生成「命名空间 / 语言 审校任务」；多选语言会按语言拆成多个任务</span>
           </div>
         </el-card>
 
@@ -228,7 +231,7 @@
                   <el-button link type="primary">{{ row.keyFullKeys.length }} 条</el-button>
                 </template>
                 <div class="task-key-list">
-                  <el-tag v-for="k in row.keyFullKeys" :key="k" size="small" type="info">{{ k }}</el-tag>
+                  <el-tag v-for="k in row.keyFullKeys" :key="k" size="small" type="info" class="key-link" @click="goToKey(row, k)">{{ k }}</el-tag>
                 </div>
               </el-popover>
               <span v-else>-</span>
@@ -238,12 +241,14 @@
             <template #default="{ row }">{{ row.dueDate || '-' }}</template>
           </el-table-column>
           <el-table-column label="说明" prop="note" min-width="140" show-overflow-tooltip />
-          <el-table-column label="操作" width="130" fixed="right">
+          <el-table-column label="操作" width="190" fixed="right">
             <template #default="{ row }">
               <template v-if="row.status === 'PENDING'">
+                <el-button link type="primary" @click="goToTaskKeys(row)">词条</el-button>
                 <el-button link type="success" v-hasPermi="['i18n:collab:task']" @click="finishTask(row, 'complete')">完成</el-button>
                 <el-button link type="warning" v-hasPermi="['i18n:collab:task']" @click="finishTask(row, 'cancel')">取消</el-button>
               </template>
+              <el-button v-else link type="primary" @click="goToTaskKeys(row)">词条</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -270,6 +275,7 @@
 <script setup name="I18nCollab">
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRouter } from 'vue-router'
 import {
   listGlossary, saveGlossaryTerm, deleteGlossaryTerm, searchMemory, machineTranslate,
   listReviewTasks, getReviewTaskStats, createReviewTask, completeReviewTask, cancelReviewTask,
@@ -277,6 +283,7 @@ import {
 } from '@/api/i18n'
 import { listUser } from '@/api/system/user'
 
+const router = useRouter()
 const activeTab = ref('glossary')
 const loading = ref(false)
 const glossaryQuery = ref({ namespace: '', locale: '' })
@@ -360,7 +367,7 @@ function fillMtFromKeys() {
   }
 }
 
-const taskForm = ref({ title: '', namespace: '', locale: '', assignee: '', dueDate: null, note: '' })
+const taskForm = ref({ title: '', namespace: '', targetLocales: [], assignee: '', dueDate: null, note: '' })
 const tasks = ref([])
 const taskStats = ref({})
 const namespaces = ref([])
@@ -373,8 +380,8 @@ const pendingTableRef = ref()
 
 const taskTitlePlaceholder = computed(() => {
   const ns = taskForm.value.namespace || '命名空间'
-  const loc = taskForm.value.locale || '语言'
-  return `留空则自动生成：${ns} / ${loc} 审校任务`
+  const locs = taskForm.value.targetLocales.length ? taskForm.value.targetLocales.join('、') : '语言'
+  return `留空则自动生成：${ns} / ${locs} 审校任务`
 })
 
 function userLabel(u) {
@@ -574,18 +581,20 @@ function handleTaskScopeChange() {
 async function loadPendingKeys() {
   pendingRows.value = []
   pendingSelection.value = []
-  if (!taskForm.value.namespace || !taskForm.value.locale) return
+  if (!taskForm.value.namespace || !taskForm.value.targetLocales.length) return
   pendingLoading.value = true
   try {
     const keys = (await listKeys({ namespace: taskForm.value.namespace })) || []
     const rows = []
-    for (const k of keys) {
-      const t = (k.translations || []).find(x => x.locale === taskForm.value.locale)
-      if (t && t.value && t.status !== 'REVIEWED') {
-        rows.push({ keyId: k.id, fullKey: k.fullKey, value: t.value, status: t.status || 'DRAFT' })
+    for (const loc of taskForm.value.targetLocales) {
+      for (const k of keys) {
+        const t = (k.translations || []).find(x => x.locale === loc)
+        if (t && t.value && t.status !== 'REVIEWED') {
+          rows.push({ keyId: k.id, fullKey: k.fullKey, locale: loc, value: t.value, status: t.status || 'DRAFT' })
+        }
       }
     }
-    rows.sort((a, b) => a.fullKey.localeCompare(b.fullKey))
+    rows.sort((a, b) => a.locale.localeCompare(b.locale) || a.fullKey.localeCompare(b.fullKey))
     pendingRows.value = rows
     await nextTick()
     if (pendingTableRef.value) {
@@ -610,8 +619,8 @@ async function loadTasks() {
 }
 
 async function submitTask() {
-  if (!taskForm.value.namespace || !taskForm.value.locale) {
-    ElMessage.warning('请选择命名空间与目标语言')
+  if (!taskForm.value.namespace || !taskForm.value.targetLocales.length) {
+    ElMessage.warning('请选择命名空间与目标语言（可多选）')
     return
   }
   if (!taskForm.value.assignee) {
@@ -622,19 +631,38 @@ async function submitTask() {
     ElMessage.warning('请勾选至少一条待审校译文')
     return
   }
+  const grouped = new Map()
+  for (const r of pendingSelection.value) {
+    if (!grouped.has(r.locale)) grouped.set(r.locale, [])
+    grouped.get(r.locale).push(r.keyId)
+  }
+  const locales = [...grouped.keys()]
   taskSubmitting.value = true
   try {
-    await createReviewTask({
-      title: taskForm.value.title || '',
-      namespace: taskForm.value.namespace,
-      locale: taskForm.value.locale,
-      assignee: taskForm.value.assignee,
-      dueDate: taskForm.value.dueDate || null,
-      note: taskForm.value.note || '',
-      keyIds: pendingSelection.value.map(r => r.keyId)
-    })
-    ElMessage.success(`已分配审校任务，共 ${pendingSelection.value.length} 条待审校译文`)
-    taskForm.value = { title: '', namespace: taskForm.value.namespace, locale: taskForm.value.locale, assignee: '', dueDate: null, note: '' }
+    let created = 0
+    for (const loc of locales) {
+      let title = (taskForm.value.title || '').trim()
+      if (title && locales.length > 1) title = `${title}（${loc}）`
+      await createReviewTask({
+        title,
+        namespace: taskForm.value.namespace,
+        locale: loc,
+        assignee: taskForm.value.assignee,
+        dueDate: taskForm.value.dueDate || null,
+        note: taskForm.value.note || '',
+        keyIds: grouped.get(loc)
+      })
+      created++
+    }
+    if (locales.length > 1) {
+      ElMessage.success(`已按语言分配 ${created} 个审校任务，共 ${pendingSelection.value.length} 条待审校译文`)
+    } else {
+      ElMessage.success(`已分配审校任务，共 ${pendingSelection.value.length} 条待审校译文`)
+    }
+    taskForm.value = {
+      title: '', namespace: taskForm.value.namespace, targetLocales: [...taskForm.value.targetLocales],
+      assignee: '', dueDate: null, note: ''
+    }
     await Promise.all([loadTasks(), loadPendingKeys()])
   } finally {
     taskSubmitting.value = false
@@ -642,31 +670,46 @@ async function submitTask() {
 }
 
 async function finishTask(row, action) {
-  if (action === 'complete') {
-    if (row.totalCount && row.reviewedCount < row.totalCount) {
-      try {
-        await ElMessageBox.confirm(
-          `还有 ${row.totalCount - row.reviewedCount} 条关联译文未审校，确定标记为已完成吗？`,
-          '提示', { type: 'warning' }
-        )
-      } catch (e) {
+  try {
+    if (action === 'complete') {
+      if (row.totalCount && (row.reviewedCount || 0) < row.totalCount) {
+        ElMessage.warning(`还有 ${row.totalCount - (row.reviewedCount || 0)} 条关联译文未审校，全部审校后才能完成任务`)
         return
       }
+      await completeReviewTask(row.id)
+      ElMessage.success('任务已完成')
+    } else {
+      await cancelReviewTask(row.id)
+      ElMessage.success('任务已取消')
     }
-    await completeReviewTask(row.id)
-    ElMessage.success('任务已完成')
-  } else {
-    await cancelReviewTask(row.id)
-    ElMessage.success('任务已取消')
+    await loadTasks()
+  } catch (e) {
+    // 错误由请求拦截器提示（如后端校验未全部审校）
   }
-  await loadTasks()
+}
+
+function goToKey(row, key) {
+  router.push({ path: '/i18n/keys', query: { namespace: row.namespace || '', focusKey: key, locale: row.locale || '' } })
+}
+
+function goToTaskKeys(row) {
+  const keys = row.keyFullKeys || []
+  if (!keys.length) {
+    ElMessage.info('该任务没有关联词条')
+    return
+  }
+  if (keys.length === 1) {
+    goToKey(row, keys[0])
+    return
+  }
+  router.push({ path: '/i18n/keys', query: { namespace: row.namespace || '', focusKeys: keys.join(','), locale: row.locale || '' } })
 }
 
 watch(activeTab, (tab) => {
   if (tab === 'tasks') {
     loadMeta()
     loadTasks()
-    if (taskForm.value.namespace && taskForm.value.locale) loadPendingKeys()
+    if (taskForm.value.namespace && taskForm.value.targetLocales.length) loadPendingKeys()
   }
 })
 
@@ -689,4 +732,5 @@ onMounted(async () => {
 .pending-tip { color: #909399; font-size: 12px; }
 .progress-text { color: #909399; font-size: 12px; margin-top: 2px; }
 .task-key-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px; overflow-y: auto; }
+.key-link { cursor: pointer; }
 </style>
