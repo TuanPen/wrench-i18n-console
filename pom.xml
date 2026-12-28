@@ -122,6 +122,12 @@
                 <artifactId>wrench-i18n-trigger</artifactId>
                 <version>${wrench-i18n.version}</version>
             </dependency>
+            <!-- 控制面已不再传递依赖数据面运行时；仅端到端测试内嵌启动 SidecarTestApp 时使用 -->
+            <dependency>
+                <groupId>vip.changpeng</groupId>
+                <artifactId>wrench-i18n-runtime</artifactId>
+                <version>${wrench-i18n.version}</version>
+            </dependency>
             <!-- 控制台模块 -->
             <dependency>
                 <groupId>vip.changpeng</groupId>

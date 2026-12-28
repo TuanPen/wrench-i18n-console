@@ -84,6 +84,11 @@
 
         <!-- 测试：Spring Boot Test + Testcontainers（MySQL / Redis 集成 E2E） -->
         <dependency>
+            <groupId>vip.changpeng</groupId>
+            <artifactId>wrench-i18n-runtime</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
