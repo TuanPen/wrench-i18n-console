@@ -46,7 +46,12 @@ service.interceptors.response.use(res => {
   if (status === 401) {
     return redirectLogin()
   }
-  ElMessage.error(status ? `接口异常（${status}）` : '网络异常，请稍后重试')
+  const msg = error.response && error.response.data ? error.response.data.msg : ''
+  // 强制改密拦截是预期行为，由路由守卫统一引导改密，不弹全局错误
+  if (status === 403 && typeof msg === 'string' && msg.indexOf('首次登录必须修改初始密码') >= 0) {
+    return Promise.reject(error)
+  }
+  ElMessage.error(msg || (status ? `接口异常（${status}）` : '网络异常，请稍后重试'))
   return Promise.reject(error)
 })
 

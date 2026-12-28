@@ -13,9 +13,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { getPointerStatus } from '@/api/i18n'
+import useUserStore from '@/store/modules/user'
 
+const userStore = useUserStore()
 const pointer = ref({})
 const now = ref(Date.now())
 let pollTimer = null
@@ -45,6 +47,8 @@ function formatTime(value) {
 }
 
 async function load() {
+  // 首次登录强制改密期间后端会拒绝除改密外的接口，此时不轮询，避免无意义的 403
+  if (userStore.forceChangePwd) return
   try {
     pointer.value = (await getPointerStatus()) || {}
   } catch (e) {
@@ -52,14 +56,35 @@ async function load() {
   }
 }
 
-onMounted(() => {
+function startPolling() {
+  if (pollTimer) return
   load()
   pollTimer = setInterval(load, 30000)
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+watch(() => userStore.forceChangePwd, (forced) => {
+  if (forced) {
+    stopPolling()
+    pointer.value = {}
+  } else {
+    startPolling()
+  }
+}, { immediate: true })
+
+onMounted(() => {
+  // forceChangePwd 为 false 时由 watch(immediate) 启动轮询，无需重复触发
   tickTimer = setInterval(() => { now.value = Date.now() }, 5000)
 })
 
 onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer)
+  stopPolling()
   if (tickTimer) clearInterval(tickTimer)
 })
 </script>
