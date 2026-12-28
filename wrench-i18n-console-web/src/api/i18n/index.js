@@ -187,3 +187,7 @@ export function completeReviewTask(id) {
 export function cancelReviewTask(id) {
   return request({ url: `${BASE}/collab/review-tasks/${id}/cancel`, method: 'post' })
 }
+
+export function getDashboardOverview(scope) {
+  return request({ url: `${BASE}/dashboard/overview`, method: 'get', params: { scope } })
+}
