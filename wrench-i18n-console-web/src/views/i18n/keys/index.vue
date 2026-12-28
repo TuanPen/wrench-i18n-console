@@ -94,7 +94,7 @@
         <el-row :gutter="12">
           <el-col :span="8">
             <el-form-item label="命名空间" prop="namespace">
-              <el-select v-model="form.namespace" filterable allow-create style="width: 100%">
+              <el-select v-model="form.namespace" filterable allow-create :disabled="isEdit" style="width: 100%">
                 <el-option v-for="ns in namespaces" :key="ns.namespace" :label="ns.namespace" :value="ns.namespace" />
               </el-select>
             </el-form-item>
