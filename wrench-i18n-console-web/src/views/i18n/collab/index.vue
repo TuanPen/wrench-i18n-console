@@ -105,7 +105,7 @@
             </template>
           </el-table-column>
           <el-table-column label="截止" prop="dueDate" width="170">
-            <template #default="{ row }">{{ formatBeijingTime(row.dueDate) || '-' }}</template>
+            <template #default="{ row }">{{ row.dueDate || '-' }}</template>
           </el-table-column>
           <el-table-column label="说明" prop="note" min-width="160" show-overflow-tooltip />
           <el-table-column label="操作" width="150" fixed="right">

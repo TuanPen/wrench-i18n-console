@@ -3,45 +3,105 @@
  * Copyright (c) 2026 Wrench i18n
  */
 
-// 日期格式化
+// 北京时间 UTC+8，IANA 时区库中对应 Asia/Shanghai
+const BEIJING_TIME_ZONE = 'Asia/Shanghai'
+
+function pad2(value) {
+  return value < 10 ? '0' + value : String(value)
+}
+
+// 无时区串按北京时间原样取字段；带时区/时间戳统一换算到北京时间
+function beijingParts(time) {
+  if (time === null || time === undefined || time === '') return null
+  if (typeof time === 'string') {
+    const text = time.trim()
+    const local = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{1,2}))?)?(?:\.\d+)?$/.exec(text)
+    if (local) {
+      const y = Number(local[1])
+      const m = Number(local[2])
+      const d = Number(local[3])
+      return {
+        y, m, d,
+        h: local[4] ? Number(local[4]) : 0,
+        i: local[5] ? Number(local[5]) : 0,
+        s: local[6] ? Number(local[6]) : 0,
+        dateOnly: !local[4],
+        weekday: new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+      }
+    }
+  }
+  let ms
+  if (typeof time === 'number') {
+    ms = time < 1e12 ? time * 1000 : time
+  } else if (typeof time === 'string' && /^\d+$/.test(time.trim())) {
+    const n = Number(time.trim())
+    ms = n < 1e12 ? n * 1000 : n
+  } else if (time instanceof Date) {
+    ms = time.getTime()
+  } else {
+    ms = new Date(time).getTime()
+  }
+  const date = new Date(ms)
+  if (isNaN(date.getTime())) return null
+  const map = {}
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: BEIJING_TIME_ZONE,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: false, weekday: 'short'
+  }).formatToParts(date).forEach(part => { map[part.type] = part.value })
+  const weekdayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
+  return {
+    y: Number(map.year),
+    m: Number(map.month),
+    d: Number(map.day),
+    h: map.hour === '24' ? 0 : Number(map.hour),
+    i: Number(map.minute),
+    s: Number(map.second),
+    dateOnly: false,
+    weekday: weekdayMap[map.weekday] || 0
+  }
+}
+
+// 统一按北京时间格式化，默认 YYYY-MM-DD HH:mm:ss（纯日期只显示日期）
+export function formatBeijingTime(time, pattern) {
+  const parts = beijingParts(time)
+  if (!parts) return ''
+  const format = pattern || (parts.dateOnly ? '{y}-{m}-{d}' : '{y}-{m}-{d} {h}:{i}:{s}')
+  return format.replace(/{(y|m|d|h|i|s|a)+}/g, (result, key) => {
+    if (key === 'a') return ['日', '一', '二', '三', '四', '五', '六'][parts.weekday]
+    let value = parts[key]
+    if (key !== 'y' && result.length > 1) value = pad2(value)
+    return String(value)
+  })
+}
+
+// 转成绝对毫秒时间戳，用于倒计时等场景
+export function parseBeijingTimestamp(value) {
+  if (value === null || value === undefined || value === '') return 0
+  if (typeof value === 'string') {
+    const text = value.trim()
+    const local = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{1,2}))?)?(?:\.\d+)?$/.exec(text)
+    if (local) {
+      return Date.UTC(Number(local[1]), Number(local[2]) - 1, Number(local[3]),
+        local[4] ? Number(local[4]) : 0, local[5] ? Number(local[5]) : 0, local[6] ? Number(local[6]) : 0) - 8 * 3600 * 1000
+    }
+    if (/^\d+$/.test(text)) {
+      const n = Number(text)
+      return n < 1e12 ? n * 1000 : n
+    }
+  }
+  if (typeof value === 'number') return value < 1e12 ? value * 1000 : value
+  const ts = new Date(value).getTime()
+  return isNaN(ts) ? 0 : ts
+}
+
+// 日期格式化（兼容旧调用，统一按北京时间输出）
 export function parseTime(time, pattern) {
   if (arguments.length === 0 || !time) {
     return null
   }
-  const format = pattern || '{y}-{m}-{d} {h}:{i}:{s}'
-  let date
-  if (typeof time === 'object') {
-    date = time
-  } else {
-    if ((typeof time === 'string') && (/^[0-9]+$/.test(time))) {
-      time = parseInt(time)
-    } else if (typeof time === 'string') {
-      time = time.replace(new RegExp(/-/gm), '/').replace('T', ' ').replace(new RegExp(/\.[\d]{3}/gm), '')
-    }
-    if ((typeof time === 'number') && (time.toString().length === 10)) {
-      time = time * 1000
-    }
-    date = new Date(time)
-  }
-  const formatObj = {
-    y: date.getFullYear(),
-    m: date.getMonth() + 1,
-    d: date.getDate(),
-    h: date.getHours(),
-    i: date.getMinutes(),
-    s: date.getSeconds(),
-    a: date.getDay()
-  }
-  const time_str = format.replace(/{(y|m|d|h|i|s|a)+}/g, (result, key) => {
-    let value = formatObj[key]
-    // Note: getDay() returns 0 on Sunday
-    if (key === 'a') { return ['日', '一', '二', '三', '四', '五', '六'][value] }
-    if (result.length > 0 && value < 10) {
-      value = '0' + value
-    }
-    return value || 0
-  })
-  return time_str
+  return formatBeijingTime(time, pattern) || null
 }
 
 // 表单重置

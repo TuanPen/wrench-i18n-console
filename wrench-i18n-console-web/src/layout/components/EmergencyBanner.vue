@@ -5,7 +5,7 @@
       <span>当前所有可翻译响应统一按默认语言 en-US 渲染（不返回原始标记）。</span>
       <span v-if="pointer.emergencyReason">原因：{{ pointer.emergencyReason }}</span>
       <span v-if="pointer.emergencyUntil">
-        计划于 {{ formatTime(pointer.emergencyUntil) }} 自动恢复（剩余 {{ remainingText }}）
+        计划于 {{ pointer.emergencyUntil }} 自动恢复（剩余 {{ remainingText }}）
       </span>
     </div>
     <el-button link type="primary" @click="load">刷新</el-button>
@@ -15,6 +15,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { getPointerStatus } from '@/api/i18n'
+import { parseBeijingTimestamp } from '@/utils/console'
 import useUserStore from '@/store/modules/user'
 
 const userStore = useUserStore()
@@ -27,7 +28,7 @@ const visible = computed(() => !!pointer.value.emergencyDisabled)
 
 const remainingText = computed(() => {
   if (!pointer.value.emergencyUntil) return ''
-  const end = parseTime(pointer.value.emergencyUntil)
+  const end = parseBeijingTimestamp(pointer.value.emergencyUntil)
   const diff = Math.max(0, end - now.value)
   if (!end) return ''
   const totalSeconds = Math.floor(diff / 1000)
@@ -36,15 +37,6 @@ const remainingText = computed(() => {
   const s = totalSeconds % 60
   return h > 0 ? `${h}小时${m}分` : (m > 0 ? `${m}分${s}秒` : `${s}秒`)
 })
-
-function parseTime(value) {
-  if (!value) return 0
-  return new Date(String(value).replace(' ', 'T')).getTime()
-}
-
-function formatTime(value) {
-  return value ? String(value).replace('T', ' ') : ''
-}
 
 async function load() {
   // 首次登录强制改密期间后端会拒绝除改密外的接口，此时不轮询，避免无意义的 403

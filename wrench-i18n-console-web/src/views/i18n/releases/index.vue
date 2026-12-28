@@ -26,13 +26,13 @@
             </el-tag>
             <div v-if="pointer.emergencyDisabled" class="emergency-meta">
               <span v-if="pointer.emergencyReason">原因：{{ pointer.emergencyReason }}</span>
-              <span v-if="pointer.emergencyUntil"> · 到期：{{ formatTime(pointer.emergencyUntil) }}</span>
+              <span v-if="pointer.emergencyUntil"> · 到期：{{ pointer.emergencyUntil }}</span>
             </div>
           </div>
         </div>
         <div class="pointer-item">
           <div class="label">最近更新</div>
-          <div class="value small">{{ pointer.updatedBy || '-' }} · {{ formatTime(pointer.updateTime) || '-' }}</div>
+          <div class="value small">{{ pointer.updatedBy || '-' }} · {{ pointer.updateTime || '-' }}</div>
         </div>
         <div class="pointer-actions">
           <el-button type="primary" @click="handlePublish">发布新版本</el-button>
@@ -126,18 +126,18 @@
         <el-table-column label="申请人 / 时间" width="180">
           <template #default="{ row }">
             <div>{{ row.requestedBy }}</div>
-            <div class="sub-text">{{ formatTime(row.requestedAt) }}</div>
+            <div class="sub-text">{{ row.requestedAt }}</div>
           </template>
         </el-table-column>
         <el-table-column label="审批人 / 时间" width="180">
           <template #default="{ row }">
             <div>{{ row.approvedBy || '-' }}</div>
-            <div class="sub-text">{{ formatTime(row.approvedAt) }}</div>
+            <div class="sub-text">{{ row.approvedAt }}</div>
           </template>
         </el-table-column>
         <el-table-column label="定时发布" width="210">
           <template #default="{ row }">
-            <div v-if="row.publishAt">{{ formatTime(row.publishAt) }}</div>
+            <div v-if="row.publishAt">{{ row.publishAt }}</div>
             <div v-if="row.scheduleStatus" class="sub-text">{{ row.scheduleStatus }}</div>
             <div v-if="row.scheduleError" class="error-text">{{ row.scheduleError }}</div>
           </template>
@@ -280,10 +280,6 @@ const emergencySubmitting = ref(false)
 const readyReleases = computed(() => (releases.value || []).filter(r => r.status === 'READY')
   .sort((a, b) => b.version - a.version))
 const approvedApprovals = computed(() => (approvals.value || []).filter(a => a.status === 'APPROVED'))
-
-function formatTime(v) {
-  return v ? String(v).replace('T', ' ') : ''
-}
 
 function approvalTagType(status) {
   if (status === 'APPROVED') return 'success'

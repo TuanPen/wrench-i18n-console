@@ -66,13 +66,7 @@ const overview = ref({ scope: 'default', generatedAt: null, groups: [] })
 let refreshTimer = null
 
 const groups = computed(() => overview.value.groups || [])
-const generatedText = computed(() => formatTime(overview.value.generatedAt))
-
-function formatTime(value) {
-  if (!value) return '--'
-  const text = String(value).replace('T', ' ')
-  return text.length >= 19 ? text.slice(5, 19) : text
-}
+const generatedText = computed(() => overview.value.generatedAt || '--')
 
 async function loadData(manual = false) {
   if (loading.value) return

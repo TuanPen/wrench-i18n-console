@@ -76,7 +76,7 @@
       </el-table-column>
       <el-table-column label="说明" prop="description" min-width="160" show-overflow-tooltip />
       <el-table-column label="更新时间" prop="updateTime" width="170">
-        <template #default="{ row }">{{ formatBeijingTime(row.updateTime) }}</template>
+        <template #default="{ row }">{{ row.updateTime }}</template>
       </el-table-column>
       <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
