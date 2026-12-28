@@ -1,12 +1,16 @@
 <template>
   <div class="app-container">
     <el-form :inline="true" :model="queryParams">
+      <el-form-item label="Key">
+        <el-input v-model="queryParams.keyPrefix" placeholder="按 Key 开头筛选，如 order.action" clearable style="width: 260px" @keyup.enter="handleQuery" @clear="handleQuery" />
+      </el-form-item>
       <el-form-item label="命名空间">
-        <el-select v-model="queryParams.namespace" clearable placeholder="全部" style="width: 180px" @change="getList">
+        <el-select v-model="queryParams.namespace" clearable placeholder="全部" style="width: 180px" @change="handleQuery">
           <el-option v-for="ns in namespaces" :key="ns.namespace" :label="ns.namespace" :value="ns.namespace" />
         </el-select>
       </el-form-item>
       <el-form-item>
+        <el-button type="primary" @click="handleQuery">查询</el-button>
         <el-button type="primary" v-hasPermi="['i18n:key:edit']" @click="handleAdd">新增词条</el-button>
         <el-button @click="getList">刷新</el-button>
         <el-button v-hasPermi="['i18n:key:list']" @click="handleExport('csv')">导出 CSV</el-button>
@@ -38,7 +42,7 @@
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="list" border @selection-change="handleSelectionChange">
+    <el-table ref="tableRef" v-loading="loading" :data="pagedList" border @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="44" />
       <el-table-column label="ID" prop="id" width="70" />
       <el-table-column label="完整 Key" prop="fullKey" min-width="240" show-overflow-tooltip />
@@ -49,12 +53,24 @@
         </template>
       </el-table-column>
       <el-table-column label="参数签名" prop="placeholderSig" width="140" show-overflow-tooltip />
-      <el-table-column label="译文" min-width="220">
+      <el-table-column label="译文" width="190">
         <template #default="{ row }">
-          <el-tag v-for="t in row.translations || []" :key="t.locale" size="small" style="margin: 2px 4px 2px 0"
-                  :type="t.status === 'REVIEWED' ? 'success' : 'warning'">
-            {{ t.locale }} · {{ t.status === 'REVIEWED' ? '已审校' : '草稿' }}
-          </el-tag>
+          <el-popover v-if="(row.translations || []).length" placement="top" trigger="hover" :width="440">
+            <template #reference>
+              <span class="trans-summary">
+                <el-tag size="small" type="success" effect="plain">已审校 {{ reviewedCount(row) }}</el-tag>
+                <el-tag v-if="draftCount(row) > 0" size="small" type="warning" effect="plain">草稿 {{ draftCount(row) }}</el-tag>
+                <span class="trans-total">共 {{ row.translations.length }} 种</span>
+              </span>
+            </template>
+            <div class="trans-pop-list">
+              <el-tag v-for="t in row.translations" :key="t.locale" size="small"
+                      :type="t.status === 'REVIEWED' ? 'success' : 'warning'">
+                {{ localeLabel(t.locale) }} · {{ t.status === 'REVIEWED' ? '已审校' : '草稿' }}
+              </el-tag>
+            </div>
+          </el-popover>
+          <span v-else class="trans-empty">未翻译</span>
         </template>
       </el-table-column>
       <el-table-column label="说明" prop="description" min-width="160" show-overflow-tooltip />
@@ -68,6 +84,7 @@
         </template>
       </el-table-column>
     </el-table>
+    <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="handlePageChange" />
 
     <el-dialog v-model="editOpen" :title="editTitle" width="820px" append-to-body>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
@@ -122,7 +139,7 @@
           <el-table-column label="语言" width="150">
             <template #default="{ row }">
               <el-select v-model="row.locale" size="small" filterable allow-create style="width: 100%">
-                <el-option v-for="l in locales" :key="l.localeTag" :label="l.localeTag" :value="l.localeTag" />
+                <el-option v-for="l in locales" :key="l.localeTag" :label="localeLabel(l.localeTag)" :value="l.localeTag" />
               </el-select>
             </template>
           </el-table-column>
@@ -158,7 +175,9 @@
       <el-alert type="info" :closable="false" show-icon style="margin-bottom: 10px"
                 title="修改译文后状态回到草稿，点击“审校”后变为 REVIEWED；占位符需与其他语言一致" />
       <el-table :data="transRows" size="small" border>
-        <el-table-column label="语言" prop="locale" width="120" />
+        <el-table-column label="语言" width="190">
+          <template #default="{ row }">{{ localeLabel(row.locale) }}</template>
+        </el-table-column>
         <el-table-column label="译文模板" min-width="320">
           <template #default="{ row }">
             <el-input v-model="row.value" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" size="small" />
@@ -189,7 +208,7 @@
 </template>
 
 <script setup name="I18nKey">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { saveAs } from 'file-saver'
@@ -210,7 +229,8 @@ const list = ref([])
 const namespaces = ref([])
 const locales = ref([])
 const formRef = ref()
-const queryParams = ref({ namespace: undefined })
+const tableRef = ref()
+const queryParams = ref({ namespace: undefined, keyPrefix: '', pageNum: 1, pageSize: 10 })
 const form = ref({ translations: [] })
 const currentKeyId = ref(null)
 const transRows = ref([])
@@ -225,10 +245,53 @@ const rules = {
 }
 const fullKeyPreview = computed(() => [form.value.namespace, form.value.module, form.value.name].filter(Boolean).join('.'))
 
+// 下拉与列表统一展示「标签 · 说明」，未维护说明时退回显示名，再退回标签
+function localeLabel(tag) {
+  if (!tag) return ''
+  const item = locales.value.find(l => l.localeTag === tag)
+  const note = item && (item.remark || item.displayName)
+  return note ? `${tag} · ${note}` : tag
+}
+
+function reviewedCount(row) {
+  return (row.translations || []).filter(t => t.status === 'REVIEWED').length
+}
+
+function draftCount(row) {
+  return (row.translations || []).length - reviewedCount(row)
+}
+
+const filteredList = computed(() => {
+  const prefix = (queryParams.value.keyPrefix || '').trim().toLowerCase()
+  if (!prefix) return list.value
+  return list.value.filter(k => (k.fullKey || '').toLowerCase().startsWith(prefix))
+})
+const total = computed(() => filteredList.value.length)
+const pagedList = computed(() => {
+  const start = (queryParams.value.pageNum - 1) * queryParams.value.pageSize
+  return filteredList.value.slice(start, start + queryParams.value.pageSize)
+})
+
+watch(() => [queryParams.value.keyPrefix, queryParams.value.pageSize], () => {
+  queryParams.value.pageNum = 1
+})
+
+function handleQuery() {
+  queryParams.value.pageNum = 1
+  getList()
+}
+
+function handlePageChange() {
+  selectedIds.value = []
+  if (tableRef.value) tableRef.value.clearSelection()
+}
+
 async function getList() {
   loading.value = true
   try {
     list.value = (await listKeys({ namespace: queryParams.value.namespace || undefined })) || []
+    const maxPage = Math.max(1, Math.ceil(filteredList.value.length / queryParams.value.pageSize))
+    if (queryParams.value.pageNum > maxPage) queryParams.value.pageNum = maxPage
   } finally {
     loading.value = false
   }
@@ -451,3 +514,29 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+.trans-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: default;
+}
+.trans-total {
+  color: #909399;
+  font-size: 12px;
+  margin-left: 2px;
+}
+.trans-pop-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.trans-empty {
+  color: #c0c4cc;
+  font-size: 12px;
+}
+</style>
