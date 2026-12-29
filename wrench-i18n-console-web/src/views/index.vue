@@ -42,7 +42,7 @@
                 <span>{{ card.trendText || '—' }}</span>
               </div>
               <div class="metric-desc" :title="card.description">{{ card.description || '—' }}</div>
-              <div class="metric-foot">更新于 {{ formatTime(card.updatedAt) }}</div>
+              <div class="metric-foot">更新于 {{ card.updatedAt || '—' }}</div>
             </div>
           </el-col>
         </el-row>
