@@ -4,6 +4,7 @@ import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -30,6 +31,15 @@ public class NamespaceController {
     @PreAuthorize("@ss.hasPermi('i18n:namespace:list')")
     public Response<List<NamespaceResponseDTO>> list() {
         return Response.ok(namespaceCase.list());
+    }
+
+    @PostMapping
+    @PreAuthorize("@ss.hasPermi('i18n:namespace:edit')")
+    public Response<NamespaceResponseDTO> create(@RequestBody @Valid NamespaceSaveRequestDTO request,
+                                                 @RequestHeader(value = "X-Operator", required = false) String operator) {
+        NamespaceResponseDTO result = namespaceCase.create(request);
+        auditCase.record("NAMESPACE", request.getNamespace(), "CREATE", null, result, operator);
+        return Response.ok(result);
     }
 
     @PutMapping

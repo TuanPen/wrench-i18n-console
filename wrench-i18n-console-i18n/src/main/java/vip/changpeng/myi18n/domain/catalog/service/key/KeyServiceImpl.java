@@ -3,6 +3,8 @@ package vip.changpeng.myi18n.domain.catalog.service.key;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import vip.changpeng.myi18n.domain.catalog.adapter.repository.IKeyRepository;
+import vip.changpeng.myi18n.domain.catalog.adapter.repository.INamespaceRepository;
+import vip.changpeng.myi18n.domain.catalog.model.aggregate.NamespaceAggregate;
 import vip.changpeng.myi18n.domain.catalog.model.aggregate.KeyAggregate;
 import vip.changpeng.myi18n.domain.catalog.model.entity.KeyValidateBackEntity;
 import vip.changpeng.myi18n.domain.catalog.model.entity.KeyValidateCommandEntity;
@@ -34,6 +36,8 @@ public class KeyServiceImpl implements IKeyService {
 
     @Resource
     private IKeyRepository keyRepository;
+    @Resource
+    private INamespaceRepository namespaceRepository;
     @Resource
     private KeyValidateFilterFactory filterFactory;
 
@@ -85,6 +89,7 @@ public class KeyServiceImpl implements IKeyService {
 
         String fullKey = command.getNamespace() + "." + command.getModule() + "." + command.getName();
         if (existing == null) {
+            requireRegisteredNamespace(command.getNamespace());
             if (keyRepository.existsByFullKey(fullKey)) {
                 throw new AppException(ResponseCode.CONFLICT, "key already exists: " + fullKey);
             }
@@ -151,6 +156,18 @@ public class KeyServiceImpl implements IKeyService {
         existing.setUpdateTime(LocalDateTime.now());
         keyRepository.save(existing);
         return require(keyId);
+    }
+
+    /**
+     * 新词条必须落在已注册且启用的命名空间下，避免产生无命名空间策略的孤儿词条。
+     */
+    private void requireRegisteredNamespace(String namespace) {
+        NamespaceAggregate ns = namespaceRepository.findByName(namespace)
+                .orElseThrow(() -> new AppException(ResponseCode.ILLEGAL_PARAMETER,
+                        "namespace not registered: " + namespace));
+        if (!Boolean.TRUE.equals(ns.getEnabled())) {
+            throw new AppException(ResponseCode.ILLEGAL_PARAMETER, "namespace disabled: " + namespace);
+        }
     }
 
     private KeyAggregate require(Long id) {

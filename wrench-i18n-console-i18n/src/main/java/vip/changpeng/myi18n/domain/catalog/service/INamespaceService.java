@@ -8,5 +8,7 @@ public interface INamespaceService {
 
     List<NamespaceAggregate> list();
 
+    NamespaceAggregate create(NamespaceAggregate aggregate);
+
     NamespaceAggregate save(NamespaceAggregate aggregate);
 }

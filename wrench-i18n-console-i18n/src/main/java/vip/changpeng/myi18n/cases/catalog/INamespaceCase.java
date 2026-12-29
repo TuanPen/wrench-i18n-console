@@ -9,5 +9,7 @@ public interface INamespaceCase {
 
     List<NamespaceResponseDTO> list();
 
+    NamespaceResponseDTO create(NamespaceSaveRequestDTO request);
+
     NamespaceResponseDTO save(NamespaceSaveRequestDTO request);
 }

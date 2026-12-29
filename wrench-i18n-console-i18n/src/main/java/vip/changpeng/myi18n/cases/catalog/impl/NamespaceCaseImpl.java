@@ -28,8 +28,18 @@ public class NamespaceCaseImpl implements INamespaceCase {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public NamespaceResponseDTO create(NamespaceSaveRequestDTO request) {
+        return toResponse(namespaceService.create(toAggregate(request)));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public NamespaceResponseDTO save(NamespaceSaveRequestDTO request) {
-        NamespaceAggregate aggregate = NamespaceAggregate.builder()
+        return toResponse(namespaceService.save(toAggregate(request)));
+    }
+
+    private NamespaceAggregate toAggregate(NamespaceSaveRequestDTO request) {
+        return NamespaceAggregate.builder()
                 .namespace(request.getNamespace())
                 .appChannel(request.getAppChannel())
                 .missingPolicy(parseMissingPolicy(request.getMissingPolicy()))
@@ -37,7 +47,6 @@ public class NamespaceCaseImpl implements INamespaceCase {
                 .description(request.getDescription())
                 .enabled(request.getEnabled())
                 .build();
-        return toResponse(namespaceService.save(aggregate));
     }
 
     private NamespaceResponseDTO toResponse(NamespaceAggregate a) {

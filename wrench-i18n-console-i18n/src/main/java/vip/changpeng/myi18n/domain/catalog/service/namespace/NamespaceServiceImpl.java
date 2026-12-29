@@ -27,7 +27,29 @@ public class NamespaceServiceImpl implements INamespaceService {
     }
 
     @Override
+    public NamespaceAggregate create(NamespaceAggregate aggregate) {
+        String namespace = requireValidNamespace(aggregate);
+        if (namespaceRepository.findByName(namespace).isPresent()) {
+            throw new AppException(ResponseCode.CONFLICT, "namespace already exists: " + namespace);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        NamespaceAggregate normalized = normalize(aggregate, namespace, now, now);
+        namespaceRepository.save(normalized);
+        return namespaceRepository.findByName(namespace).orElse(normalized);
+    }
+
+    @Override
     public NamespaceAggregate save(NamespaceAggregate aggregate) {
+        String namespace = requireValidNamespace(aggregate);
+        NamespaceAggregate existing = namespaceRepository.findByName(namespace)
+                .orElseThrow(() -> new AppException(ResponseCode.NOT_FOUND, "namespace not found: " + namespace));
+        LocalDateTime now = LocalDateTime.now();
+        NamespaceAggregate normalized = normalize(aggregate, namespace, existing.getCreateTime() == null ? now : existing.getCreateTime(), now);
+        namespaceRepository.save(normalized);
+        return namespaceRepository.findByName(namespace).orElse(normalized);
+    }
+
+    private String requireValidNamespace(NamespaceAggregate aggregate) {
         if (aggregate == null || aggregate.getNamespace() == null || aggregate.getNamespace().isBlank()) {
             throw new AppException(ResponseCode.ILLEGAL_PARAMETER, "namespace is required");
         }
@@ -35,8 +57,12 @@ public class NamespaceServiceImpl implements INamespaceService {
         if (!NAMESPACE.matcher(namespace).matches()) {
             throw new AppException(ResponseCode.ILLEGAL_PARAMETER, "invalid namespace: " + namespace);
         }
-        LocalDateTime now = LocalDateTime.now();
-        NamespaceAggregate normalized = NamespaceAggregate.builder()
+        return namespace;
+    }
+
+    private NamespaceAggregate normalize(NamespaceAggregate aggregate, String namespace,
+                                         LocalDateTime createTime, LocalDateTime updateTime) {
+        return NamespaceAggregate.builder()
                 .namespace(namespace)
                 .appChannel(aggregate.getAppChannel() == null ? "" : aggregate.getAppChannel().trim())
                 .missingPolicy(aggregate.getMissingPolicy() == null
@@ -44,9 +70,8 @@ public class NamespaceServiceImpl implements INamespaceService {
                 .embeddedMarkerEnabled(aggregate.getEmbeddedMarkerEnabled() != null && aggregate.getEmbeddedMarkerEnabled())
                 .description(aggregate.getDescription() == null ? "" : aggregate.getDescription().trim())
                 .enabled(aggregate.getEnabled() == null || aggregate.getEnabled())
-                .updateTime(now)
+                .createTime(createTime)
+                .updateTime(updateTime)
                 .build();
-        namespaceRepository.save(normalized);
-        return namespaceRepository.findByName(namespace).orElse(normalized);
     }
 }

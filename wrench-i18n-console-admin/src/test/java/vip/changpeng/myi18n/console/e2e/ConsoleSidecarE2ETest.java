@@ -178,7 +178,7 @@ class ConsoleSidecarE2ETest {
                 || unauthorized.getBody().contains("\"code\":401"));
 
         // 4. 管理接口：命名空间、词条、映射集、规则
-        assertSuccess(admin(HttpMethod.PUT, "/namespaces", Map.of(
+        assertSuccess(admin(HttpMethod.POST, "/namespaces", Map.of(
                 "namespace", "order",
                 "appChannel", "api",
                 "missingPolicy", "DEFAULT_LOCALE",
