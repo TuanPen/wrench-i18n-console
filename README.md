@@ -58,6 +58,9 @@
 - `V9__review_task_key_ids.sql`：审校任务表 `i18n_review_task` 新增 `key_ids` 列（关联待审校词条 ID，逗号分隔），用于勾选具体译文并统计审校进度；
 - `V10__user_message.sql`：新增站内消息表 `i18n_user_message`（审校任务分配通知与定时提醒）；
 - `V10__user_message.sql`：新增站内消息表 `i18n_user_message`（审校任务分配通知与定时提醒）；
+- `V11__simulate_menu_icon.sql`：转换模拟器菜单图标改为内置的 `bug` 图标；
+- `V12__preset_roles_and_users.sql`：预设角色（`i18n_admin` / `i18n_editor` / `i18n_translator`）菜单权限，以及对应的演示账号；
+- `V13__demo_case_seed.sql`：演示案例数据 —— 34 种语言、命名空间 `order`/`order_error`（订单详情与错误提示）、`home`/`home_error`（首页配置与错误提示）、84 个词条及译文、状态映射集 `order-status`、转换规则 `order-api`/`home-api`、转换模拟器样例；
 - 后续表结构变更只需新增 `V{n}__xxx.sql`，不要直接改已发布的迁移。
 
 迁移规则：空库启动自动执行 V1→最新；已有库（无 `flyway_schema_history`）自动 baseline 到 V1 后执行增量，不会重跑 `V1` 中的建表/删表语句。启动前只需保证 MySQL 存在空库 `wrench_i18n_console`：
@@ -68,7 +71,27 @@ CREATE DATABASE IF NOT EXISTS wrench_i18n_console DEFAULT CHARACTER SET utf8mb4 
 
 如需临时关闭登录验证码（仅测试环境）：`update sys_config set config_value='false' where config_key='sys.account.captchaEnabled';`
 
-默认管理员账号 `admin / admin123`（来自 V1 基线数据）。
+默认账号（密码均为 `admin123`，生产环境请立即修改）：
+
+| 账号 | 角色 | 说明 |
+|---|---|---|
+| `admin` | 超级管理员 | V1 基线账号，首次登录强制修改初始密码 |
+| `i18n_admin` | 国际化管理员（`i18n_admin`） | 全部国际化权限（含应急总闸、发布审批、作用域编辑） |
+| `i18n_editor` | 国际化编辑（`i18n_editor`） | 配置维护与发布/回滚，无应急总闸、发布审批与作用域编辑 |
+| `i18n_translator` | 国际化译员（`i18n_translator`） | 查看词条/命名空间/语言、维护与审校译文、翻译协作与转换模拟器 |
+
+演示账号由 `V12` 写入，`pwd_update_date` 已置为当前时间，可直接登录；`admin` 保持首次登录强制改密。
+
+### 演示案例初始化数据（V13）
+
+| 模块 | 正常命名空间 | 错误命名空间 | 路由规则 | 说明 |
+|---|---|---|---|---|
+| 订单详情（接口展示页面） | `order` | `order_error` | `order-api`：`/api/order/**` → `order,order_error` | 字段翻译、状态映射 `data.status → order-status`、日期格式化 `data.createdAt`、ICU 复数 `order.items.summary` |
+| 首页配置（首页展示页面） | `home` | `home_error` | `home-api`：`/api/home/**` → `home,home_error` | 首页 66 个配置文案词条 `home.config.*`、更新时间格式化 `data.updatedAt` |
+
+- 34 种语言（`zh-CN`、`en-US`、`zh-TW`、`ja-JP`、`ko-KR`、`de-DE`、`fr-FR`、`es-ES` 等），新词条提供 8 种常用语言译文，其余语言按回退链回退；
+- 演示数据共 84 个词条、2440 条译文，状态均为已审校，可由 `i18n_admin` 直接校验并发布；
+- 首次初始化后执行一次发布生成快照（`POST /api/v1/admin/releases/publish?scope=default`），侧车即可拉取生效。
 
 ## 构建与启动
 
@@ -118,13 +141,13 @@ CI 见 `.github/workflows/ci.yml`（配置私服 Secrets 时自动从私服取�
 
 ## 权限与角色
 
-数据库迁移脚本 `db/migration/V2__phase1_improvements.sql` 预置三个角色（在「系统管理 → 角色管理」中给用户分配）：
+`V2`/`V5`/`V12` 预置三个国际化角色及其菜单权限，`V12` 同时写入与角色同名的演示账号（`i18n_admin` / `i18n_editor` / `i18n_translator`，默认密码 `admin123`）：
 
-| 角色 | 权限范围 |
-|---|---|
-| 国际化管理员 `i18n_admin` | 全部国际化菜单与操作（含应急总闸、导入导出、发布审批 `i18n:release:approve`） |
-| 国际化编辑 `i18n_editor` | 查看全部、维护词条/译文/命名空间/语言/映射/规则、发布与回滚、提交发布审批（不能审批、不能操作应急总闸） |
-| 国际化译员 `i18n_translator` | 查看词条/命名空间/语言，维护译文与审校，不能改规则/映射/语言/发布 |
+| 角色 | 账号 | 权限范围 |
+|---|---|---|
+| 国际化管理员 `i18n_admin` | `i18n_admin` | 全部国际化菜单与操作（含应急总闸、导入导出、发布审批 `i18n:release:approve`、作用域编辑） |
+| 国际化编辑 `i18n_editor` | `i18n_editor` | 查看全部、维护词条/译文/命名空间/语言/映射/规则、发布与回滚、提交发布审批（不能审批、不能操作应急总闸、不能编辑作用域） |
+| 国际化译员 `i18n_translator` | `i18n_translator` | 查看词条/命名空间/语言，维护译文与审校，翻译协作与转换模拟器，不能改规则/映射/语言/发布 |
 
 所有配置写操作、导入导出、发布/回滚（含原因）、审批/定时发布、应急（含原因/到期/自动恢复）均记录审计日志；控制台默认 `require-reviewed=true`，存在未审校译文时发布校验不通过；操作人默认取当前登录用户名（`ConsoleOperatorFilter` 在安全过滤器后补齐 `X-Operator`）。
 
