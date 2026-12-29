@@ -41,9 +41,12 @@
 ### 1. 安装组件库
 
 ```bash
+git clone https://github.com/TuanPen/wrench-i18n.git ../wrench-i18n
 cd ../wrench-i18n
 mvn -B -DskipTests install
 ```
+
+若同级目录已存在 `wrench-i18n` 仓库，可跳过 `git clone` 直接执行安装。
 
 ### 2. 启动依赖
 
