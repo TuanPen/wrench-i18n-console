@@ -1,5 +1,5 @@
 /**
- * ICU MessageFormat 子集解析、校验与渲染（与后端 MessageTemplateVO 规则保持一致，仅用于前端编辑与预览）。
+ * ICU MessageFormat 子集解析、校验与渲染，规则与后端 MessageTemplateVO 保持一致。
  */
 
 export const ICU_MAX_LENGTH = 1000
@@ -77,7 +77,8 @@ class TemplateParser {
   }
 
   parseArgument(depth) {
-    this.pos++ // consume '{'
+    this.pos++
+
     let name = this.readUntil(',}').trim()
     if (!ARG_NAME.test(name)) this.fail(`参数名不合法 '${name}'，需匹配 [A-Za-z_][A-Za-z0-9_]{0,31}`)
     if (this.pos >= this.src.length) this.fail(`参数 '{${name}' 缺少结束的 '}'`)
@@ -117,12 +118,12 @@ class TemplateParser {
       } else if (c !== '}') {
         this.fail(`参数 '${name}' 中出现意外字符 '${c}'`)
       }
-      this.pos++ // consume '}'
+      this.pos++
       this.register(name, kind)
       return { type: 'arg', name, kind, style, options: [] }
     }
 
-    // plural / select / selectordinal
+    // 分支类型
     if (c !== ',') this.fail(`参数 '${name}' 缺少分支定义`)
     this.pos++
     if (depth + 1 > ICU_MAX_DEPTH) this.fail(`参数 '${name}' 的嵌套层级超过 ${ICU_MAX_DEPTH} 层`)
@@ -149,12 +150,12 @@ class TemplateParser {
       if (this.pos >= this.src.length || this.src[this.pos] !== '{') {
         this.fail(`分支 '${selector}' 后缺少 '{'`)
       }
-      this.pos++ // consume '{'
+      this.pos++
       const body = this.parseMessage(true, depth + 1)
       if (this.pos >= this.src.length || this.src[this.pos] !== '}') {
         this.fail(`分支 '${selector}' 缺少结束的 '}'`)
       }
-      this.pos++ // consume '}'
+      this.pos++
       if (selectors.has(selector)) this.fail(`参数 '${name}' 的分支选择器 '${selector}' 重复`)
       selectors.add(selector)
       if (selector === 'other') hasOther = true
@@ -202,10 +203,7 @@ class TemplateParser {
   }
 }
 
-/**
- * 校验 ICU 模板。
- * @returns {{valid: boolean, error: {message: string, index: number}|null, signature: string, args: Array, ast: Array|null}}
- */
+/** 校验 ICU 模板，返回解析结果、签名、参数列表与错误位置 */
 export function parseIcuTemplate(raw) {
   const src = raw == null ? '' : String(raw)
   if (src.length > ICU_MAX_LENGTH) {

@@ -579,9 +579,7 @@ async function loadMeta() {
     namespaces.value = ns || []
     locales.value = lc || []
     allKeys.value = keys || []
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
   try {
     const res = await listUser({ pageNum: 1, pageSize: 200 })
     users.value = (res && res.rows) || []
@@ -700,9 +698,7 @@ async function finishTask(row, action) {
       ElMessage.success('任务已取消')
     }
     await loadTasks()
-  } catch (e) {
-    // 错误由请求拦截器提示（如后端校验未全部审校）
-  }
+  } catch (e) {}
 }
 
 function goToKey(row, key) {

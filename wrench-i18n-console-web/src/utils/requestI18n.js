@@ -2,7 +2,7 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import { getToken, removeToken } from '@/utils/auth'
 
-// 国际化控制面接口使用 {success, code:'0000', info, data} 信封，与Wrench i18n的 AjaxResult 分开处理
+// 国际化控制面接口使用 {success, code:'0000', info, data} 信封，与控制台系统接口的 AjaxResult 分开处理
 const service = axios.create({
   baseURL: import.meta.env.VITE_APP_BASE_API,
   timeout: 30000,

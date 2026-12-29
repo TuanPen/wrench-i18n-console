@@ -118,7 +118,7 @@ public class CollabController {
         return Response.ok(result);
     }
 
-    // ==================== 站内消息（任何登录用户只能看/操作自己的消息） ====================
+    // 站内消息：仅允许查看和操作当前登录用户自己的消息
 
     @GetMapping("/messages")
     public Response<List<UserMessageDTO>> messages(@RequestParam(required = false, defaultValue = "false") boolean unreadOnly,

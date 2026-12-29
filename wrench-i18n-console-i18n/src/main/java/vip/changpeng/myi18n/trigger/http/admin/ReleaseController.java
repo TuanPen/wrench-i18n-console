@@ -80,8 +80,6 @@ public class ReleaseController {
         return Response.ok(releaseCase.diff(scope, from, to));
     }
 
-    // ==================== 发布审批与定时发布 ====================
-
     @GetMapping("/releases/approvals")
     @PreAuthorize("@ss.hasPermi('i18n:release:list')")
     public Response<List<ReleaseApprovalResponseDTO>> approvals(
@@ -126,8 +124,6 @@ public class ReleaseController {
             @RequestHeader(value = "X-Operator", required = false) String operator) {
         return Response.ok(releaseCase.cancelApproval(id, operator));
     }
-
-    // ==================== 指针与应急 ====================
 
     @GetMapping("/pointer")
     @PreAuthorize("@ss.hasPermi('i18n:release:list')")

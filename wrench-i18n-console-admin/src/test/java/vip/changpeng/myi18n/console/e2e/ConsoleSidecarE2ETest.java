@@ -62,6 +62,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
                 "logging.level.vip.changpeng.myi18n=warn",
                 "logging.level.org.springframework=warn",
                 "wrench.i18n.control.release.require-approval=true",
+                "wrench.i18n.control.collab.mt.provider=http",
+                "wrench.i18n.control.collab.mt.endpoint=",
                 "console.maintenance.enabled=true",
                 "console.maintenance.interval-ms=1000",
                 "console.maintenance.initial-delay-ms=1000"
@@ -131,11 +133,11 @@ class ConsoleSidecarE2ETest {
     void fullLifecycleFromConsoleConfigToSidecarTransform() throws Exception {
         String consoleUrl = "http://127.0.0.1:" + consolePort;
 
-        // 1. 启动与 Flyway 迁移：健康检查、种子数据与菜单
+        // 启动与 Flyway 迁移：健康检查、种子数据与菜单
         JsonNode health = readJson(rawGet(consoleUrl + "/actuator/health"));
         assertEquals("UP", health.path("status").asText());
 
-        // 2. 测试环境关闭验证码，避免依赖图形验证码；清理演示案例种子数据，避免与用例数据冲突
+        // 测试环境关闭验证码，避免依赖图形验证码；清理演示案例种子数据，避免与用例数据冲突
         disableCaptcha();
         cleanDemoSeed();
         createUser("editor_e2e", 101, "编辑E2E");
@@ -145,7 +147,7 @@ class ConsoleSidecarE2ETest {
         translatorToken = login("translator_e2e", "admin123");
         assertTrue(adminToken.length() > 10);
 
-        // 2.1 首次登录强制改密：改密前除个人中心改密外接口均 403；改密后放行
+        // 首次登录强制改密：改密前除个人中心改密外接口均 403；改密后放行
         JsonNode adminInfo = readJson(rawGetWithToken(consoleUrl + "/getInfo", adminToken));
         assertTrue(adminInfo.path("forceChangePwd").asBoolean(), "首次登录应标记强制改密：" + adminInfo);
         HttpHeaders pwdHeaders = new HttpHeaders();
@@ -172,13 +174,13 @@ class ConsoleSidecarE2ETest {
         JsonNode adminInfoAfter = readJson(rawGetWithToken(consoleUrl + "/getInfo", adminToken));
         assertFalse(adminInfoAfter.path("forceChangePwd").asBoolean(), "改密后不应再强制改密");
 
-        // 3. 未登录访问管理接口被拒绝
+        // 未登录访问管理接口被拒绝
         ResponseEntity<String> unauthorized = rawRestTemplate.getForEntity(
                 consoleUrl + "/api/v1/admin/pointer", String.class);
         assertTrue(unauthorized.getStatusCode().value() == 401
                 || unauthorized.getBody().contains("\"code\":401"));
 
-        // 4. 管理接口：命名空间、词条、映射集、规则
+        // 管理接口：命名空间、词条、映射集、规则
         assertSuccess(admin(HttpMethod.POST, "/namespaces", Map.of(
                 "namespace", "order",
                 "appChannel", "api",
@@ -218,7 +220,7 @@ class ConsoleSidecarE2ETest {
                                 "fieldFormats", List.of(Map.of(
                                         "selector", "data.createdAt", "formatKey", "date.medium"))))))));
 
-        // 5. 发布门禁：未审校译文时校验失败，批量审校后通过
+        // 发布门禁：未审校译文时校验失败，批量审校后通过
         JsonNode reportBefore = data(admin(HttpMethod.POST, "/releases/validate", null));
         assertFalse(reportBefore.path("passed").asBoolean(), "未审校时发布校验应失败");
         assertTrue(reportBefore.path("errors").toString().contains("not reviewed"));
@@ -229,14 +231,14 @@ class ConsoleSidecarE2ETest {
         JsonNode reportAfter = data(admin(HttpMethod.POST, "/releases/validate", null));
         assertTrue(reportAfter.path("passed").asBoolean(), "审校后发布校验应通过：" + reportAfter);
 
-        // 5.1 草稿对比：生效版本为空时，列出草稿新增词条/映射集/规则
+        // 草稿对比：生效版本为空时，列出草稿新增词条/映射集/规则
         JsonNode draftBefore = data(admin(HttpMethod.GET, "/releases/draft-diff", null));
         assertTrue(draftBefore.path("draft").asBoolean());
         assertTrue(draftBefore.path("addedKeys").toString().contains("order.items.summary"), draftBefore.toString());
         assertTrue(draftBefore.path("addedMappingSets").toString().contains("order-status"), draftBefore.toString());
         assertTrue(draftBefore.path("rulesChanged").asBoolean());
 
-        // 5.2 发布审批：默认开启开关，未传审批单发布失败；编辑提交→管理员审批→管理员发布
+        // 发布审批：默认开启开关，未传审批单发布失败；编辑提交→管理员审批→管理员发布
         JsonNode missingApproval = admin(HttpMethod.POST, "/releases/publish?note=no-approval", null);
         assertFalse(missingApproval.path("success").asBoolean(), "开启审批后未传审批单应失败");
         JsonNode approval1 = data(adminAs(editorToken, HttpMethod.POST, "/releases/approvals?note=v1-approval", null));
@@ -250,7 +252,7 @@ class ConsoleSidecarE2ETest {
                 "/releases/approvals/" + approval1Id + "/approve?note=ok", null));
         assertEquals("APPROVED", approved1.path("status").asText());
 
-        // 6. 发布 v1 并验证分发接口（pointer → manifest → blob）
+        // 发布 v1 并验证分发接口（pointer → manifest → blob）
         JsonNode release1 = data(admin(HttpMethod.POST,
                 "/releases/publish?note=e2e-v1&approvalId=" + approval1Id, null));
         assertEquals(1, release1.path("version").asInt());
@@ -271,7 +273,7 @@ class ConsoleSidecarE2ETest {
         assertTrue(manifest1.path("namespaces").toString().contains("order"));
         fetchAndCheckBlobs(manifest1, "Cancel order", "取消订单");
 
-        // 7. 启动数据面（复用组件运行时，进程内独立 Spring 上下文），拉取快照并转换
+        // 启动数据面（复用组件运行时，进程内独立 Spring 上下文），拉取快照并转换
         ConfigurableApplicationContext sidecar = startSidecar(consoleUrl);
         try {
             int sidecarPort = sidecarPort(sidecar);
@@ -323,7 +325,7 @@ class ConsoleSidecarE2ETest {
             assertTrue(zh.body.contains("共 3 件商品"), zh.body);
             assertTrue(zh.body.contains("已支付"), zh.body);
 
-            // 8. 热更新：修改译文 → 审校 → 草稿对比可见变化 → 审批定时发布 v2
+            // 热更新：修改译文 → 审校 → 草稿对比可见变化 → 审批定时发布 v2
             assertSuccess(admin(HttpMethod.PUT, "/keys/" + cancelId + "/translations/en-US",
                     Map.of("value", "Cancel order now", "format", "PLAIN")));
             assertSuccess(admin(HttpMethod.POST, "/keys/" + cancelId + "/translations/en-US/review", null));
@@ -360,7 +362,7 @@ class ConsoleSidecarE2ETest {
             assertEquals(2, enV2.version);
             assertTrue(enV2.body.contains("Cancel order now"), enV2.body);
 
-            // 9. 回滚到 v1（记录回滚原因）
+            // 回滚到 v1（记录回滚原因）
             assertSuccess(admin(HttpMethod.POST, "/releases/1/rollback?reason=e2e-rollback", null));
             sidecar.getBean(ISnapshotCase.class).refresh();
             TransformResult enRollback = transform(sidecarUrl, "en-US", false);
@@ -368,7 +370,7 @@ class ConsoleSidecarE2ETest {
             assertTrue(enRollback.body.contains("Cancel order"), enRollback.body);
             assertFalse(enRollback.body.contains("Cancel order now"), enRollback.body);
 
-            // 10. 应急总闸：原因必填、到期时间落库、开启后统一按 en-US 渲染且不泄露原始标记
+            // 应急总闸：原因必填、到期时间落库、开启后统一按 en-US 渲染且不泄露原始标记
             JsonNode noReason = admin(HttpMethod.POST, "/pointer/emergency-disable", null);
             assertFalse(noReason.path("success").asBoolean(), "应急开启必须填写原因");
             assertSuccess(admin(HttpMethod.POST,
@@ -391,7 +393,7 @@ class ConsoleSidecarE2ETest {
             TransformResult restored = transform(sidecarUrl, "zh-CN", false);
             assertTrue(restored.body.contains("取消订单"), restored.body);
 
-            // 10.1 应急总闸到期自动恢复：until 到点后由控制台维护任务自动关闭总闸
+            // 应急总闸到期自动恢复：until 到点后由控制台维护任务自动关闭总闸
             String untilAuto = LocalDateTime.now().plusSeconds(2).withNano(0).toString();
             assertSuccess(admin(HttpMethod.POST,
                     "/pointer/emergency-disable?reason=e2e-auto&until=" + untilAuto, null));
@@ -410,7 +412,7 @@ class ConsoleSidecarE2ETest {
             sidecar.getBean(ISnapshotCase.class).refresh();
             assertTrue(transform(sidecarUrl, "zh-CN", false).body.contains("取消订单"));
 
-            // 11. 审计记录覆盖发布、回滚、审批、定时发布与应急操作
+            // 审计记录覆盖发布、回滚、审批、定时发布与应急操作
             JsonNode audits = data(admin(HttpMethod.GET, "/audits?limit=100", null));
             String auditText = audits.toString();
             assertTrue(auditText.contains("PUBLISH"), auditText);
@@ -424,7 +426,7 @@ class ConsoleSidecarE2ETest {
             sidecar.close();
         }
 
-        // 12. 角色权限：译员可查看词条，不能改规则或操作应急总闸
+        // 角色权限：译员可查看词条，不能改规则或操作应急总闸
         assertSuccess(adminAs(translatorToken, HttpMethod.GET, "/keys?namespace=order", null));
         JsonNode deniedRule = adminAs(translatorToken, HttpMethod.PUT, "/rules", Map.of(
                 "scope", "default", "rules", List.of(Map.of("name", "denied"))));
@@ -435,7 +437,7 @@ class ConsoleSidecarE2ETest {
         assertFalse(deniedEmergency.path("success").asBoolean());
         assertEquals("4003", deniedEmergency.path("code").asText());
 
-        // 13. 多作用域（PM-7）：创建 brand-a，独立审批发布；default 指针与版本不受影响
+        // 多作用域：创建 brand-a，独立审批发布；default 指针与版本不受影响
         JsonNode brandScope = data(admin(HttpMethod.PUT, "/scopes", Map.of(
                 "scope", "brand-a", "name", "品牌A", "defaultLocale", "zh-CN",
                 "description", "e2e 独立品牌", "enabled", true)));
@@ -460,7 +462,7 @@ class ConsoleSidecarE2ETest {
         assertEquals(2, data(admin(HttpMethod.GET, "/pointer?scope=default", null)).path("activeVersion").asInt());
         assertEquals(3, data(admin(HttpMethod.GET, "/pointer?scope=brand-a", null)).path("activeVersion").asInt());
 
-        // 14. 翻译协作（PM-6）：术语库、术语优先校验、翻译记忆、机翻占位、审校任务
+        // 翻译协作：术语库、术语优先校验、翻译记忆、机翻占位、审校任务
         JsonNode glossarySaved = data(admin(HttpMethod.PUT, "/collab/glossary", Map.of(
                 "namespace", "order", "sourceTerm", "取消订单", "locale", "en-US",
                 "targetTerm", "Cancel order", "preferred", true, "description", "e2e 术语")));
@@ -498,7 +500,7 @@ class ConsoleSidecarE2ETest {
         assertTrue(stats.path("total").asLong() >= 1);
         assertTrue(stats.path("byStatus").path("DONE").asLong() >= 1, stats.toString());
 
-        // 15. 使用侧 key 常量导出（PM-8）
+        // 使用侧 key 常量导出
         String tsConstants = rawGetWithToken(consoleUrl + "/api/v1/admin/keys/constants?format=ts", adminToken);
         assertTrue(tsConstants.contains("ORDER_ACTION_CANCEL") && tsConstants.contains("'order.action.cancel'"), tsConstants);
         String javaConstants = rawGetWithToken(consoleUrl + "/api/v1/admin/keys/constants?format=java", adminToken);
@@ -508,7 +510,7 @@ class ConsoleSidecarE2ETest {
         assertTrue(jsonConstants.contains("ORDER_ACTION_CANCEL") && jsonConstants.contains("order.action.cancel"), jsonConstants);
     }
 
-    // ==================== 辅助方法 ====================
+    // 辅助方法
 
     private void cleanDemoSeed() throws Exception {
         try (Connection connection = dataSource.getConnection();

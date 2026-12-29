@@ -99,7 +99,7 @@ const appStore = useAppStore()
 const userStore = useUserStore()
 const settingsStore = useSettingsStore()
 
-// ==================== 站内消息 ====================
+// 站内消息
 const msgVisible = ref(false)
 const messages = ref([])
 const unreadCount = ref(0)
@@ -109,9 +109,7 @@ async function loadUnread() {
   try {
     const res = await getUnreadMessageCount()
     unreadCount.value = (res && res.count) || 0
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 }
 
 async function loadMessages() {
@@ -129,9 +127,7 @@ async function handleMessageClick(m) {
       await markMessageRead(m.id)
       m.read = true
       unreadCount.value = Math.max(0, unreadCount.value - 1)
-    } catch (e) {
-      // ignore
-    }
+    } catch (e) {}
   }
   if (m.bizType === 'REVIEW_TASK') {
     msgVisible.value = false
@@ -144,9 +140,7 @@ async function handleReadAll() {
     await markAllMessagesRead()
     messages.value = messages.value.map(m => ({ ...m, read: true }))
     unreadCount.value = 0
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 }
 
 onMounted(() => {

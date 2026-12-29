@@ -342,9 +342,7 @@ async function loadMeta() {
     const [ns, lc] = await Promise.all([listNamespaces(), listLocales()])
     namespaces.value = ns || []
     locales.value = lc || []
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 }
 
 function addTranslationRow() {
@@ -381,9 +379,7 @@ async function handleEdit(row) {
     editTitle.value = '编辑词条'
     editOpen.value = true
     if (formRef.value) formRef.value.clearValidate()
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 }
 
 function rowSignatureInfo(row) {
@@ -528,9 +524,7 @@ async function openTranslations(row) {
     transTitle.value = `译文管理 · ${detail.fullKey}`
     transRows.value = mapTransRows(detail)
     transOpen.value = true
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 }
 
 async function saveRowTranslation(row) {
@@ -544,9 +538,7 @@ async function saveRowTranslation(row) {
     transRows.value = mapTransRows(updated)
     ElMessage.success('已保存')
     getList()
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 }
 
 async function reviewRow(row) {
@@ -569,9 +561,7 @@ async function reviewRow(row) {
     transRows.value = mapTransRows(updated)
     ElMessage.success('已审校')
     getList()
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 }
 
 async function reviewAllTranslations() {
@@ -642,9 +632,7 @@ async function handleExport(format) {
     const match = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition)
     if (match && match[1]) filename = decodeURIComponent(match[1].replace(/"/g, ''))
     saveAs(blob, filename)
-  } catch (e) {
-    // 错误已由拦截器提示
-  }
+  } catch (e) {}
 }
 
 async function handleExportConstants(format) {
@@ -653,9 +641,7 @@ async function handleExportConstants(format) {
     const blob = res.data instanceof Blob ? res.data : new Blob([res.data])
     const filename = format === 'java' ? 'I18nKeys.java' : (format === 'json' ? 'i18n-keys-constants.json' : 'i18nKeys.ts')
     saveAs(blob, filename)
-  } catch (e) {
-    // 错误已由拦截器提示
-  }
+  } catch (e) {}
 }
 
 async function handleImport({ file }) {
@@ -669,9 +655,7 @@ async function handleImport({ file }) {
       ElMessage.success(msg)
     }
     await getList()
-  } catch (e) {
-    // 错误已由拦截器提示
-  }
+  } catch (e) {}
 }
 
 function handleBatchReview() {

@@ -218,9 +218,7 @@ function resetForm() {
 async function loadSamples() {
   try {
     samples.value = (await listSimulateSamples()) || []
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 }
 
 async function handleSaveSample() {

@@ -405,8 +405,6 @@ public class ReleaseCaseImpl implements IReleaseCase {
                 .build();
     }
 
-    // ==================== 发布审批与定时发布 ====================
-
     @Override
     public List<ReleaseApprovalResponseDTO> listApprovals(String scope, int limit) {
         String target = targetScope(scope);
@@ -555,8 +553,6 @@ public class ReleaseCaseImpl implements IReleaseCase {
                 .scheduleError(e.getScheduleError())
                 .build();
     }
-
-    // ==================== 草稿内容／版本内容 ====================
 
     /**
      * 根据当前数据库草稿构造与快照构建一致的逻辑内容（不落盘），用于审批指纹与草稿差异。

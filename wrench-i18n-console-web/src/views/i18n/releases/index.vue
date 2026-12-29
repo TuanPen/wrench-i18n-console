@@ -325,9 +325,7 @@ async function loadAll() {
 async function loadApprovals() {
   try {
     approvals.value = (await listApprovals(50, currentScope.value)) || []
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 }
 
 async function handleValidate() {
