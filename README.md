@@ -1,6 +1,6 @@
 # Wrench i18n 控制台（独立项目）
 
-独立的国际化管理控制台（前端 + 后端 + 控制面实现 + Flyway 数据库迁移脚本）。国际化控制面已整体迁入本项目 `wrench-i18n-console-i18n` 单模块（包名沿用 `vip.changpeng.myi18n.{api.dto.admin,domain,cases,infrastructure,trigger}`），在控制台进程内运行管理 API、发布/回滚与快照分发；只从组件库 `D:/IdeaProjects/wrench-i18n` 引入契约与共享内核（`wrench-i18n-types/protocol/core`，不依赖 `runtime`）。
+独立的国际化管理控制台（前端 + 后端 + 控制面实现 + Flyway 数据库迁移脚本）。国际化控制面已整体迁入本项目 `wrench-i18n-console-i18n` 单模块（包名沿用 `vip.changpeng.myi18n.{api.dto.admin,domain,cases,infrastructure,trigger}`），在控制台进程内运行管理 API、发布/回滚与快照分发；只从同级组件仓库 `wrench-i18n` 引入契约与共享内核（`wrench-i18n-types/protocol/core`，不依赖 `runtime`）。
 
 ## 模块
 
@@ -31,7 +31,7 @@
 | `I18N_MT_PROVIDER` | `http` | 翻译协作机翻提供方（`wrench.i18n.control.collab.mt.provider`）：`http`=通用机翻接口，`baidu`=百度翻译通用文本翻译 |
 | `I18N_MT_ENDPOINT` / `I18N_MT_API_KEY` / `I18N_MT_TIMEOUT_MS` | 空 / 空 / `3000` | `provider=http` 时的机翻接口（POST `{sourceLocale,targetLocale,texts}` 返回 `{translations:[]}`）；为空时机翻页提示未配置；`provider=baidu` 时 endpoint 留空走 `https://fanyi-api.baidu.com/api/trans/vip/translate` |
 | `I18N_MT_APP_ID` / `I18N_MT_SECRET_KEY` | 空 / 空 | `provider=baidu` 时的百度翻译开放平台 APP ID 与密钥（在 `https://fanyi-api.baidu.com/manage/developer` 申请并开通「通用文本翻译」）；未配置时机翻调用报未配置 |
-| `I18N_DISTRIBUTION_TYPE` | `local` | 分发产物存储：`local` 或 `s3`（MinIO/S3 兼容） |
+| `I18N_DISTRIBUTION_TYPE` | `s3` | 分发产物存储：`local` 或 `s3`（MinIO/S3 兼容），默认 `s3` 指向本机 MinIO |
 | `I18N_DISTRIBUTION_DIR` | `./data/distribution` | local 模式产物目录 |
 | `I18N_DISTRIBUTION_STRICT` | `false` | `true` 时 `local` 模式拒绝启动（多实例部署强制 s3/共享卷）；默认 local 启动会打印单实例警告 |
 | `FLYWAY_ENABLED` | `true` | 是否启动时自动执行数据库迁移（`classpath:db/migration`） |
@@ -56,7 +56,6 @@
 - `V7__drop_dept_post_data_scope.sql`：删除部门/岗位/数据权限表 `sys_dept`、`sys_role_dept`、`sys_post`、`sys_user_post`，以及 `sys_user.dept_id`、`sys_role.data_scope`/`dept_check_strictly`、`sys_oper_log.dept_name`；
 - `V8__locale_remark.sql`：`i18n_locale` 新增 `remark` 列（中文说明），并为已有语言补充中文说明；
 - `V9__review_task_key_ids.sql`：审校任务表 `i18n_review_task` 新增 `key_ids` 列（关联待审校词条 ID，逗号分隔），用于勾选具体译文并统计审校进度；
-- `V10__user_message.sql`：新增站内消息表 `i18n_user_message`（审校任务分配通知与定时提醒）；
 - `V10__user_message.sql`：新增站内消息表 `i18n_user_message`（审校任务分配通知与定时提醒）；
 - `V11__simulate_menu_icon.sql`：转换模拟器菜单图标改为内置的 `bug` 图标；
 - `V12__preset_roles_and_users.sql`：预设角色（`i18n_admin` / `i18n_editor` / `i18n_translator`）菜单权限，以及对应的演示账号；
@@ -158,7 +157,7 @@ CI 见 `.github/workflows/ci.yml`（配置私服 Secrets 时自动从私服取�
 ## 页面能力
 
 - 登录安全：首次登录/被重置密码后强制修改初始密码（后端 403 拦截 + 路由守卫跳转个人中心），改密成功后才可使用其他功能；
-- 翻译协作：术语库（增删改查、优选术语发布校验）、翻译记忆（按原文匹配已有译文）、机翻（调用机翻接口并提示需人工审校）、审校任务按「命名空间 + 语言」从草稿译文中勾选具体词条后指派给用户，列表展示关联词条与实时审校进度（已审校/总数），支持完成/取消与统计；分配任务时给负责人发送站内消息，在任务完成/取消前按提醒间隔（`wrench.i18n.control.collab.task-remind.interval-minutes`，默认 30 分钟）持续提醒，完成后停止提醒并标记相关消息已读；分配任务时给负责人发送站内消息，在任务完成/取消前按提醒间隔（`wrench.i18n.control.collab.task-remind.interval-minutes`，默认 30 分钟）持续提醒，完成后停止提醒并标记相关消息已读；
+- 翻译协作：术语库（增删改查、优选术语发布校验）、翻译记忆（按原文匹配已有译文）、机翻（调用机翻接口并提示需人工审校）、审校任务按「命名空间 + 语言」从草稿译文中勾选具体词条后指派给用户，列表展示关联词条与实时审校进度（已审校/总数），支持完成/取消与统计；分配任务时给负责人发送站内消息，在任务完成/取消前按提醒间隔（`wrench.i18n.control.collab.task-remind.interval-minutes`，默认 30 分钟）持续提醒，完成后停止提醒并标记相关消息已读；
 - 发布作用域：多品牌/租户独立发布、回滚、审批、应急与差异对比（发布页选择作用域，独立管理页维护作用域，default 不可停用/删除）；
 - 词条页新增「导出常量」：TypeScript / Java / JSON 生成 key 常量，供使用侧 SDK 或 CI 静态校验使用；
 - 词条与译文：新增/编辑/废弃、逐条或批量审校、批量废弃、按语言复制译文、CSV/JSON 导出与导入（可勾选覆盖已有）、导出带 BOM 兼容 Excel；
@@ -193,6 +192,10 @@ java -jar wrench-i18n-console-admin/target/wrench-i18n-console-admin.jar
 
 ## 与数据面的关系
 
-数据面 `wrench-i18n-sidecar-app` 仍位于 `D:/IdeaProjects/wrench-i18n`，只需将其 `wrench.i18n.sidecar.distribution.base-url` 指向本服务（如 `http://127.0.0.1:8080`）并配置相同的 `internal-token`。
+数据面 `wrench-i18n-sidecar-app` 仍位于同级组件仓库 `wrench-i18n`，只需将其 `wrench.i18n.sidecar.distribution.base-url` 指向本服务（如 `http://127.0.0.1:8080`）并配置相同的 `internal-token`。
 
 前端控制台位于本项目 `wrench-i18n-console-web` 目录，开发代理默认指向 `http://localhost:8080`。
+
+## 许可证
+
+本项目采用 [MIT License](LICENSE) 开源。第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

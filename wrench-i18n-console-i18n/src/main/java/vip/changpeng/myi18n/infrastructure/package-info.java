@@ -1,5 +1,5 @@
 /**
- * 基础设施层：严格遵循技能包包结构，禁止 persistent 包。
+ * 基础设施层：按六边形架构分包，禁止 persistent 包。
  * <ul>
  *   <li>adapter/repository：实现领域层 I{Xxx}Repository（本地数据访问）</li>
  *   <li>adapter/port：实现领域层 I{Xxx}Port（远程/外部能力）</li>
