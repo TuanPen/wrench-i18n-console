@@ -53,7 +53,7 @@ docker compose up -d
 
 Compose 启动 MySQL 8（`3306`）、Redis 7（`6379`）与 MinIO（`9000` API、`9001` 控制台），MySQL 数据目录为 `./data/mysql`。
 
-> 后端配置文件默认连接 `MYSQL_PORT=13306`、`MYSQL_PASSWORD=123456`、`REDIS_PORT=16379`。使用上面的 Compose 时，通过环境变量覆盖为 `MYSQL_PORT=3306 MYSQL_PASSWORD=root REDIS_PORT=6379`；如果本机已有 MySQL/Redis 实例，则按实际地址调整对应环境变量。
+> 后端配置文件默认连接 `MYSQL_PORT=3306`、`MYSQL_PASSWORD=root`、`REDIS_PORT=16379`。使用上面的 Compose 时，只需通过 `REDIS_PORT=6379` 覆盖 Redis 端口；如果本机已有 MySQL/Redis 实例，则按实际地址调整对应环境变量。
 
 ### 3. 启动后端
 
@@ -107,8 +107,8 @@ Flyway 自动执行 `wrench-i18n-console-admin/src/main/resources/db/migration` 
 
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
-| `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_DB` | `localhost` / `13306` / `wrench_i18n_console` | MySQL 连接 |
-| `MYSQL_USER` / `MYSQL_PASSWORD` | `root` / `123456` | MySQL 账号 |
+| `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_DB` | `localhost` / `3306` / `wrench_i18n_console` | MySQL 连接 |
+| `MYSQL_USER` / `MYSQL_PASSWORD` | `root` / `root` | MySQL 账号 |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_DB` / `REDIS_PASSWORD` | `localhost` / `16379` / `1` / 空 | Redis 连接 |
 | `TOKEN_SECRET` | 默认弱密钥 | JWT 签名密钥，生产必须覆盖 |
 | `I18N_INTERNAL_TOKEN` | 空 | 数据面内部接口与分发接口令牌，需与数据面保持一致 |
@@ -118,9 +118,9 @@ Flyway 自动执行 `wrench-i18n-console-admin/src/main/resources/db/migration` 
 | `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` / `MINIO_BUCKET` / `MINIO_REGION` | `http://127.0.0.1:9000` / `minioadmin` / `minioadmin` / `wrench-i18n` / `us-east-1` | S3 兼容存储配置，桶不存在时自动创建 |
 | `I18N_SIDECAR_URL` / `I18N_INTERNAL_TOKEN` | `http://127.0.0.1:18080` / 空 | 转换模拟器调用的数据面地址与内部接口令牌 |
 | `I18N_SIMULATE_TIMEOUT_MS` 等 | `3000` 等 | 模拟调用超时、连接超时、重试次数与退避 |
-| `I18N_MT_PROVIDER` | `baidu` | 机翻提供方：`baidu` 或 `http`（通用 HTTP 接口） |
+| `I18N_MT_PROVIDER` | `http` | 机翻提供方：`http`（通用 HTTP 接口）或 `baidu` |
 | `I18N_MT_ENDPOINT` / `I18N_MT_API_KEY` | 空 | `http` 模式的接口地址与 Bearer Token |
-| `I18N_MT_APP_ID` / `I18N_MT_SECRET_KEY` | 见配置文件 | 百度翻译 APP ID 与密钥，建议通过环境变量配置 |
+| `I18N_MT_APP_ID` / `I18N_MT_SECRET_KEY` | 空 | 百度翻译 APP ID 与密钥，通过环境变量配置 |
 | `I18N_MT_TIMEOUT_MS` | `3000` | 机翻请求超时 |
 | `I18N_REQUIRE_APPROVAL` | `false` | `true` 时发布必须携带已通过的审批单 |
 | `CONSOLE_MAINTENANCE_ENABLED` | `true` | 定时发布与应急到期恢复任务；多实例部署只在一个实例开启 |
