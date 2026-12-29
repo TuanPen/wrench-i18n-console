@@ -144,6 +144,30 @@ CI 见 `.github/workflows/ci.yml`（配置私服 Secrets 时自动从私服取�
 - 缺失词条：展示数据面定时上报的缺失 key、语言、累计次数与首末出现时间；支持「补录词条」一键跳转词条新增并预填命名空间/模块/词条名；
 - 转换模拟器：输入路由、语言、示例 JSON，调用数据面同一转换管线，展示 verdict/生效语言/命中规则/渲染与缺失词条/字段映射与格式化命中数/响应头 Delta/最终 body，并支持保存、加载、删除调试样例（`i18n_simulate_sample` 表）。
 
+## 多实例与 MinIO（S3）分发
+
+数据面只通过控制台的 `/inner/v1/distribution/**` 拉取快照，控制台多实例部署时把分发产物从本地目录切换为 S3（MinIO），数据面不需要任何 S3 配置：
+
+```bash
+# 启动 MinIO（容器 wrench-i18n-console-minio，S3 API :9000，Web 控制台 :9001）
+docker compose up -d minio
+
+# 控制台以 s3 模式启动（多实例时所有实例使用同一组配置）
+I18N_DISTRIBUTION_TYPE=s3 \
+I18N_DISTRIBUTION_STRICT=true \
+MINIO_ENDPOINT=http://127.0.0.1:9000 \
+MINIO_ACCESS_KEY=minioadmin MINIO_SECRET_KEY=你的强密码 \
+MINIO_BUCKET=wrench-i18n MINIO_REGION=us-east-1 \
+I18N_INTERNAL_TOKEN=与数据面一致 \
+java -jar wrench-i18n-console-admin/target/wrench-i18n-console-admin.jar
+```
+
+- `application.yml` 默认分发类型为 `s3`（指向本机 MinIO）；本地单实例回退目录模式可用 `I18N_DISTRIBUTION_TYPE=local`，`I18N_DISTRIBUTION_STRICT=true` 会拒绝 local 模式启动，防止生产误配；
+- 桶 `wrench-i18n` 首次发布时自动创建（`ensureBucket`），生产建议预建桶并只授予 `GetObject/PutObject/ListBucket/HeadBucket`（保留自动建桶再加 `CreateBucket`）；产物布局 `manifests/{version}.json`、`blobs/{sha256}`；
+- 切换分发存储后旧的 local 产物不会自动迁移，需要重新发布一次快照（数据面拉不到新 manifest 时会继续使用本地缓存）；
+- 多实例控制台共享同一 MySQL/Redis，`TOKEN_SECRET`、`I18N_INTERNAL_TOKEN` 与 S3 配置保持一致；`CONSOLE_MAINTENANCE_ENABLED=true` 只保留一个实例，其余实例设为 `false`，避免定时发布、应急恢复与审校提醒重复执行；
+- 数据面多实例无状态，`wrench.i18n.sidecar.distribution.base-url` 指向负载均衡或任一控制台实例即可。
+
 ## 与数据面的关系
 
 数据面 `wrench-i18n-sidecar-app` 仍位于 `D:/IdeaProjects/wrench-i18n`，只需将其 `wrench.i18n.sidecar.distribution.base-url` 指向本服务（如 `http://127.0.0.1:8080`）并配置相同的 `internal-token`。

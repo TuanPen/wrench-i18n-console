@@ -168,7 +168,7 @@ wrench:
           secret-key: ${I18N_MT_SECRET_KEY:}  # baidu 模式：百度翻译开放平台密钥
           timeout-ms: ${I18N_MT_TIMEOUT_MS:3000}
       distribution:
-        type: ${I18N_DISTRIBUTION_TYPE:local}   # local | s3（MinIO / S3 兼容）
+        type: ${I18N_DISTRIBUTION_TYPE:s3}   # local | s3（MinIO / S3 兼容），默认 s3 走 MinIO
         local-dir: ${I18N_DISTRIBUTION_DIR:./data/distribution}
         strict: ${I18N_DISTRIBUTION_STRICT:false}   # true 时 local 模式直接拒绝启动，多实例环境强制使用 s3/共享卷
         s3:

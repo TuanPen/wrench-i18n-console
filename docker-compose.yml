@@ -1,4 +1,4 @@
-# 控制台本地依赖：MySQL 8 与 Redis（登录令牌）。
+# 控制台本地依赖：MySQL 8、Redis（登录令牌）与 MinIO（S3 分发存储）。
 # 表结构与初始数据由控制台启动时 Flyway 自动迁移（classpath:db/migration），无需挂载 SQL。
 services:
   mysql:
@@ -21,3 +21,21 @@ services:
     container_name: wrench-i18n-console-redis
     ports:
       - "6379:6379"
+
+  minio:
+    image: minio/minio:latest
+    container_name: wrench-i18n-console-minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      TZ: Asia/Shanghai
+    ports:
+      - "9000:9000"   # S3 API：控制台分发产物读写
+      - "9001:9001"   # Web 控制台：桶查看与管理
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+
+volumes:
+  minio_data:
