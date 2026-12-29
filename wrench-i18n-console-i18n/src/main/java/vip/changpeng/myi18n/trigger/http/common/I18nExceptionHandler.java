@@ -7,8 +7,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import vip.changpeng.myi18n.types.common.Response;
 import vip.changpeng.myi18n.types.enums.ResponseCode;
@@ -33,6 +35,11 @@ public class I18nExceptionHandler {
         String detail = fieldError == null ? "invalid parameter"
                 : fieldError.getField() + " " + fieldError.getDefaultMessage();
         return Response.fail(ResponseCode.ILLEGAL_PARAMETER.getCode(), detail);
+    }
+
+    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
+    public Response<Void> handleBadRequest(Exception e) {
+        return Response.fail(ResponseCode.ILLEGAL_PARAMETER.getCode(), "请求参数缺失或格式错误");
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

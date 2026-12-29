@@ -809,7 +809,10 @@ public class ReleaseCaseImpl implements IReleaseCase {
                 .requireReviewed(requireReviewed)
                 .maxShardKeys(maxShardKeys)
                 .maxShardBytes(maxShardBytes)
-                .keys(keyRepository.listForSnapshot())
+                // 废弃词条不参与发布校验与快照
+                .keys(keyRepository.listForSnapshot().stream()
+                        .filter(key -> !key.isDeprecated())
+                        .toList())
                 .localeRegistry(localeRegistryRepository.load())
                 .namespaces(namespaceRepository.listAll())
                 .ruleSet(ruleSetRepository.loadByScope(targetScope))
