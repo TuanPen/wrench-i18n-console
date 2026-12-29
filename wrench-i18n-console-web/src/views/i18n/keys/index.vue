@@ -92,7 +92,7 @@
     </el-table>
     <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" @pagination="handlePageChange" />
 
-    <el-dialog v-model="editOpen" :title="editTitle" width="820px" append-to-body>
+    <el-dialog v-model="editOpen" :title="editTitle" width="940px" append-to-body>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-row :gutter="12">
           <el-col :span="8">
@@ -149,9 +149,18 @@
               </el-select>
             </template>
           </el-table-column>
-          <el-table-column label="译文模板" min-width="320">
+          <el-table-column label="译文模板" min-width="340">
             <template #default="{ row }">
-              <el-input v-model="row.value" size="small" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }"
+              <icu-editor
+                v-if="row.format === 'ICU'"
+                :model-value="row.value"
+                :locale="row.locale"
+                :max-length="form.maxLength || 0"
+                :expected-signature="expectedFor(form.translations, row).signature"
+                :expected-locale="expectedFor(form.translations, row).locale"
+                @update:model-value="val => row.value = val"
+              />
+              <el-input v-else v-model="row.value" size="small" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }"
                         placeholder="PLAIN 直接写文本；ICU 支持 {n} 等占位符" />
             </template>
           </el-table-column>
@@ -177,9 +186,9 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="transOpen" :title="transTitle" width="860px" append-to-body>
+    <el-dialog v-model="transOpen" :title="transTitle" width="920px" append-to-body>
       <el-alert type="info" :closable="false" show-icon style="margin-bottom: 10px"
-                title="修改译文后状态回到草稿，点击“审校”后变为 REVIEWED；占位符需与其他语言一致" />
+                title="修改译文后状态回到草稿，点击“审校”后变为 REVIEWED；ICU 格式请使用编辑器填写，占位符签名需与其他语言一致" />
       <div class="trans-toolbar">
         <el-button type="success" size="small" :loading="reviewingAll" :disabled="pendingReviewCount === 0"
                    v-hasPermi="['i18n:translation:review']" @click="reviewAllTranslations">
@@ -191,9 +200,18 @@
         <el-table-column label="语言" width="190">
           <template #default="{ row }">{{ localeLabel(row.locale) }}</template>
         </el-table-column>
-        <el-table-column label="译文模板" min-width="320">
+        <el-table-column label="译文模板" min-width="340">
           <template #default="{ row }">
-            <el-input v-model="row.value" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" size="small" @input="markTransDirty(row)" />
+            <icu-editor
+              v-if="row.format === 'ICU'"
+              :model-value="row.value"
+              :locale="row.locale"
+              :max-length="currentKeyMaxLength"
+              :expected-signature="expectedFor(transRows, row).signature"
+              :expected-locale="expectedFor(transRows, row).locale"
+              @update:model-value="val => { row.value = val; markTransDirty(row) }"
+            />
+            <el-input v-else v-model="row.value" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" size="small" @input="markTransDirty(row)" />
           </template>
         </el-table-column>
         <el-table-column label="格式" width="110">
@@ -225,6 +243,8 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { saveAs } from 'file-saver'
+import IcuEditor from '@/components/IcuEditor'
+import { validateIcuTemplate } from '@/utils/icuTemplate'
 import {
   listKeys, getKey, saveKey, upsertTranslation, reviewTranslation, deprecateKey,
   listNamespaces, listLocales, exportKeys, exportKeyConstants, importKeys, batchReviewTranslations,
@@ -246,6 +266,7 @@ const tableRef = ref()
 const queryParams = ref({ namespace: undefined, keyPrefix: '', pageNum: 1, pageSize: 10 })
 const form = ref({ translations: [] })
 const currentKeyId = ref(null)
+const currentKeyMaxLength = ref(0)
 const transRows = ref([])
 const reviewingAll = ref(false)
 const selectedIds = ref([])
@@ -365,11 +386,115 @@ async function handleEdit(row) {
   }
 }
 
+function rowSignatureInfo(row) {
+  if (!row || !String(row.locale || '').trim()) return null
+  const value = String(row.value == null ? '' : row.value)
+  if (!value.trim()) return null
+  if (row.format === 'ICU') {
+    const r = validateIcuTemplate(value)
+    return r.valid ? { signature: r.signature } : null
+  }
+  return { signature: '' }
+}
+
+function expectedFor(rows, row) {
+  for (const other of rows || []) {
+    if (other === row) continue
+    const info = rowSignatureInfo(other)
+    if (info) return { signature: info.signature, locale: other.locale || '' }
+  }
+  return { signature: null, locale: '' }
+}
+
+function showValidationErrors(errors) {
+  if (!errors || !errors.length) return
+  const text = errors.length === 1 ? errors[0] : errors.map((e, i) => `${i + 1}. ${e}`).join('\n')
+  ElMessageBox.alert(text, '译文校验未通过', { type: 'warning' }).catch(() => {})
+}
+
+function validateTranslations(rows, maxLength) {
+  const errors = []
+  const sigs = []
+  ;(rows || []).forEach((row, index) => {
+    const label = row.locale || `第 ${index + 1} 行`
+    const value = String(row.value == null ? '' : row.value)
+    if (!String(row.locale || '').trim() || value === '') return
+    if (value.length > 1000) {
+      errors.push(`${label}：译文长度 ${value.length} 超过 1000 字符`)
+      return
+    }
+    if (maxLength > 0 && value.length > maxLength) {
+      errors.push(`${label}：译文长度 ${value.length} 超过词条最大长度 ${maxLength}`)
+    }
+    if (row.format === 'ICU') {
+      const r = validateIcuTemplate(value)
+      if (!r.valid) {
+        const e = r.error || {}
+        errors.push(`${label}：ICU 语法错误（位置 ${e.index != null ? e.index : 0}）：${e.message || '模板格式不正确'}`)
+        return
+      }
+      sigs.push({ label, signature: r.signature })
+    } else {
+      sigs.push({ label, signature: '' })
+    }
+  })
+  if (sigs.length > 1) {
+    const base = sigs[0]
+    for (let i = 1; i < sigs.length; i++) {
+      if (sigs[i].signature !== base.signature) {
+        errors.push(`占位符签名不一致：${base.label} 为 ${base.signature || '无参数'}，${sigs[i].label} 为 ${sigs[i].signature || '无参数'}`)
+      }
+    }
+  }
+  return errors
+}
+
+function validateSingleRow(row, allRows, maxLength) {
+  const errors = []
+  const label = row.locale || '当前译文'
+  const value = String(row.value == null ? '' : row.value)
+  if (!value.trim()) {
+    errors.push(`${label}：译文不能为空`)
+    return errors
+  }
+  if (value.length > 1000) {
+    errors.push(`${label}：译文长度 ${value.length} 超过 1000 字符`)
+    return errors
+  }
+  if (maxLength > 0 && value.length > maxLength) {
+    errors.push(`${label}：译文长度 ${value.length} 超过词条最大长度 ${maxLength}`)
+  }
+  let signature = ''
+  if (row.format === 'ICU') {
+    const r = validateIcuTemplate(value)
+    if (!r.valid) {
+      const e = r.error || {}
+      errors.push(`${label}：ICU 语法错误（位置 ${e.index != null ? e.index : 0}）：${e.message || '模板格式不正确'}`)
+      return errors
+    }
+    signature = r.signature
+  }
+  for (const other of allRows || []) {
+    if (other === row) continue
+    const info = rowSignatureInfo(other)
+    if (info && info.signature !== signature) {
+      errors.push(`占位符签名与其他语言不一致：当前为 ${signature || '无参数'}，${other.locale || '其他语言'} 为 ${info.signature || '无参数'}`)
+      break
+    }
+  }
+  return errors
+}
+
 function submitForm() {
   formRef.value.validate(async valid => {
     if (!valid) return
     const payload = { ...form.value }
     payload.translations = (payload.translations || []).filter(t => t.locale && t.value !== undefined && t.value !== null && String(t.value) !== '')
+    const errors = validateTranslations(payload.translations, form.value.maxLength || 0)
+    if (errors.length) {
+      showValidationErrors(errors)
+      return
+    }
     submitting.value = true
     try {
       await saveKey(payload)
@@ -399,6 +524,7 @@ async function openTranslations(row) {
   try {
     const detail = await getKey(row.id)
     currentKeyId.value = detail.id
+    currentKeyMaxLength.value = detail.maxLength || 0
     transTitle.value = `译文管理 · ${detail.fullKey}`
     transRows.value = mapTransRows(detail)
     transOpen.value = true
@@ -408,6 +534,11 @@ async function openTranslations(row) {
 }
 
 async function saveRowTranslation(row) {
+  const errors = validateSingleRow(row, transRows.value, currentKeyMaxLength.value)
+  if (errors.length) {
+    showValidationErrors(errors)
+    return
+  }
   try {
     const updated = await upsertTranslation(currentKeyId.value, row.locale, { value: row.value, format: row.format })
     transRows.value = mapTransRows(updated)
@@ -426,6 +557,11 @@ async function reviewRow(row) {
       return
     }
     if (row.dirty) {
+      const errors = validateSingleRow(row, transRows.value, currentKeyMaxLength.value)
+      if (errors.length) {
+        showValidationErrors(errors)
+        return
+      }
       const saved = await upsertTranslation(currentKeyId.value, row.locale, { value: row.value, format: row.format })
       transRows.value = mapTransRows(saved)
     }
@@ -447,6 +583,11 @@ async function reviewAllTranslations() {
   const emptyCount = pending.filter(r => !String(r.value == null ? '' : r.value).trim()).length
   if (emptyCount > 0) {
     ElMessage.warning(`有 ${emptyCount} 条译文为空，请先填写后再一键审校`)
+    return
+  }
+  const errors = validateTranslations(transRows.value, currentKeyMaxLength.value)
+  if (errors.length) {
+    showValidationErrors(errors)
     return
   }
   reviewingAll.value = true

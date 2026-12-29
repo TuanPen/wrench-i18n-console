@@ -168,7 +168,7 @@ CI 见 `.github/workflows/ci.yml`（配置私服 Secrets 时自动从私服取�
 
 ## ICU 模板编写规则
 
-译文格式 `format` 支持 `PLAIN`（纯文本，不解析占位符）与 `ICU`（按 ICU MessageFormat 子集解析）。完整规则、示例与常见错误见 [`docs/icu-template-guide.md`](docs/icu-template-guide.md)，要点如下：
+译文格式 `format` 支持 `PLAIN`（纯文本，不解析占位符）与 `ICU`（按 ICU MessageFormat 子集解析）。完整规则、示例与常见错误见 [`docs/icu-template-guide.md`](docs/icu-template-guide.md)。词条新增/编辑与译文管理弹窗在格式为 `ICU` 时提供编辑器：支持快捷插入片段、实时语法校验、参数签名提示与渲染预览，语法错误或签名不一致在输入时即提示，保存/审校前前端统一校验并拦截。要点如下：
 
 - **基础占位符**：`{name}` 文本、`{name, number[, integer|percent|currency|<DecimalFormat>]}`、`{name, date[, short|medium|long|full|<DateTimeFormatter>]}`、`{name, time, ...}`；
 - **分支**：`{name, plural, ...}`、`{name, selectordinal, ...}`、`{name, select, ...}` 必须包含 `other` 分支，选择器不可重复；`plural`/`selectordinal` 支持 `=0` 等精确值及 `zero/one/two/few/many/other`；分支内 `#` 渲染为当前复数值；
