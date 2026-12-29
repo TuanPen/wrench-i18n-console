@@ -4,7 +4,11 @@
       <el-tab-pane label="术语库" name="glossary">
         <el-form :inline="true">
           <el-form-item label="命名空间"><el-input v-model="glossaryQuery.namespace" clearable style="width: 150px" /></el-form-item>
-          <el-form-item label="语言"><el-input v-model="glossaryQuery.locale" clearable style="width: 120px" /></el-form-item>
+          <el-form-item label="语言">
+            <el-select v-model="glossaryQuery.locale" clearable filterable style="width: 160px">
+              <el-option v-for="l in enabledLocales" :key="l.localeTag" :label="localeLabel(l.localeTag)" :value="l.localeTag" />
+            </el-select>
+          </el-form-item>
           <el-form-item>
             <el-button @click="loadGlossary">查询</el-button>
             <el-button type="primary" v-hasPermi="['i18n:collab:edit']" @click="openGlossary()">新增术语</el-button>
@@ -33,8 +37,16 @@
       <el-tab-pane label="翻译记忆" name="memory">
         <el-form :inline="true">
           <el-form-item label="原文"><el-input v-model="memQuery.text" placeholder="输入原文，匹配已有译文" style="width: 260px" /></el-form-item>
-          <el-form-item label="源语言"><el-input v-model="memQuery.sourceLocale" style="width: 100px" /></el-form-item>
-          <el-form-item label="目标语言"><el-input v-model="memQuery.targetLocale" style="width: 100px" /></el-form-item>
+          <el-form-item label="源语言">
+            <el-select v-model="memQuery.sourceLocale" filterable style="width: 180px">
+              <el-option v-for="l in enabledLocales" :key="l.localeTag" :label="localeLabel(l.localeTag)" :value="l.localeTag" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="目标语言">
+            <el-select v-model="memQuery.targetLocale" filterable style="width: 180px">
+              <el-option v-for="l in enabledLocales" :key="l.localeTag" :label="localeLabel(l.localeTag)" :value="l.localeTag" />
+            </el-select>
+          </el-form-item>
           <el-form-item><el-button type="primary" @click="queryMemory">查询记忆</el-button></el-form-item>
         </el-form>
         <el-table :data="memoryHits" border>
@@ -259,7 +271,11 @@
       <el-form label-width="90px">
         <el-form-item label="命名空间"><el-input v-model="glossaryForm.namespace" placeholder="如 order" /></el-form-item>
         <el-form-item label="源术语"><el-input v-model="glossaryForm.sourceTerm" placeholder="默认语言中的术语" /></el-form-item>
-        <el-form-item label="目标语言"><el-input v-model="glossaryForm.locale" placeholder="如 en-US" /></el-form-item>
+        <el-form-item label="目标语言">
+          <el-select v-model="glossaryForm.locale" filterable style="width: 100%">
+            <el-option v-for="l in enabledLocales" :key="l.localeTag" :label="localeLabel(l.localeTag)" :value="l.localeTag" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="目标术语"><el-input v-model="glossaryForm.targetTerm" /></el-form-item>
         <el-form-item label="优选"><el-switch v-model="glossaryForm.preferred" /></el-form-item>
         <el-form-item label="说明"><el-input v-model="glossaryForm.description" type="textarea" :rows="2" /></el-form-item>
