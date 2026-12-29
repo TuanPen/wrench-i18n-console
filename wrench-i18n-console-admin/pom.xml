@@ -56,30 +56,14 @@
             <artifactId>wrench-i18n-console-framework</artifactId>
         </dependency>
 
-        <!-- 国际化控制面核心模块 -->
+        <!-- 国际化控制面（单模块 + 内部包分层） -->
+        <dependency>
+            <groupId>vip.changpeng</groupId>
+            <artifactId>wrench-i18n-console-i18n</artifactId>
+        </dependency>
         <dependency>
             <groupId>vip.changpeng</groupId>
             <artifactId>wrench-i18n-types</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>vip.changpeng</groupId>
-            <artifactId>wrench-i18n-api</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>vip.changpeng</groupId>
-            <artifactId>wrench-i18n-domain</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>vip.changpeng</groupId>
-            <artifactId>wrench-i18n-case</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>vip.changpeng</groupId>
-            <artifactId>wrench-i18n-infrastructure</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>vip.changpeng</groupId>
-            <artifactId>wrench-i18n-trigger</artifactId>
         </dependency>
 
         <!-- 测试：Spring Boot Test + Testcontainers（MySQL / Redis 集成 E2E） -->

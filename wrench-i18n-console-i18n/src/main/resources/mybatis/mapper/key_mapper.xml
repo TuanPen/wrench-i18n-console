@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.IKeyDao">
+
+    <insert id="insert" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.KeyPO" useGeneratedKeys="true" keyProperty="id">
+        insert into i18n_key (namespace, module, name, full_key, key_type, description, context,
+                              placeholder_sig, max_length, lifecycle, row_version, created_by, create_time,
+                              updated_by, update_time)
+        values (#{namespace}, #{module}, #{name}, #{fullKey}, #{keyType}, #{description}, #{context},
+                #{placeholderSig}, #{maxLength}, #{lifecycle}, #{rowVersion}, #{createdBy}, #{createTime},
+                #{updatedBy}, #{updateTime})
+    </insert>
+
+    <update id="update" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.KeyPO">
+        update i18n_key
+        set namespace = #{namespace},
+            module = #{module},
+            name = #{name},
+            full_key = #{fullKey},
+            key_type = #{keyType},
+            description = #{description},
+            context = #{context},
+            placeholder_sig = #{placeholderSig},
+            max_length = #{maxLength},
+            lifecycle = #{lifecycle},
+            row_version = row_version + 1,
+            updated_by = #{updatedBy},
+            update_time = #{updateTime}
+        where id = #{id}
+          and row_version = #{rowVersion}
+    </update>
+
+    <select id="selectById" resultType="vip.changpeng.myi18n.infrastructure.dao.po.KeyPO">
+        select * from i18n_key where id = #{id}
+    </select>
+
+    <select id="selectByFullKey" resultType="vip.changpeng.myi18n.infrastructure.dao.po.KeyPO">
+        select * from i18n_key where full_key = #{fullKey}
+    </select>
+
+    <select id="countByFullKey" resultType="int">
+        select count(1) from i18n_key where full_key = #{fullKey}
+    </select>
+
+    <select id="selectByNamespace" resultType="vip.changpeng.myi18n.infrastructure.dao.po.KeyPO">
+        select * from i18n_key where namespace = #{namespace} order by module, name
+    </select>
+
+    <select id="selectAll" resultType="vip.changpeng.myi18n.infrastructure.dao.po.KeyPO">
+        select * from i18n_key order by namespace, module, name
+    </select>
+</mapper>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.IGlossaryDao">
+
+    <select id="selectList" resultType="vip.changpeng.myi18n.infrastructure.dao.po.GlossaryTermPO">
+        select * from i18n_glossary
+        <where>
+            <if test="namespace != null and namespace != ''">and namespace = #{namespace}</if>
+            <if test="locale != null and locale != ''">and locale = #{locale}</if>
+        </where>
+        order by namespace asc, locale asc, id desc
+    </select>
+
+    <select id="selectById" resultType="vip.changpeng.myi18n.infrastructure.dao.po.GlossaryTermPO">
+        select * from i18n_glossary where id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.GlossaryTermPO"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into i18n_glossary (namespace, source_term, locale, target_term, preferred, description,
+                                   created_by, create_time, updated_by, update_time)
+        values (#{namespace}, #{sourceTerm}, #{locale}, #{targetTerm}, #{preferred}, #{description},
+                #{createdBy}, #{createTime}, #{updatedBy}, #{updateTime})
+    </insert>
+
+    <update id="update" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.GlossaryTermPO">
+        update i18n_glossary
+        set namespace = #{namespace},
+            source_term = #{sourceTerm},
+            locale = #{locale},
+            target_term = #{targetTerm},
+            preferred = #{preferred},
+            description = #{description},
+            updated_by = #{updatedBy},
+            update_time = #{updateTime}
+        where id = #{id}
+    </update>
+
+    <delete id="delete">
+        delete from i18n_glossary where id = #{id}
+    </delete>
+</mapper>

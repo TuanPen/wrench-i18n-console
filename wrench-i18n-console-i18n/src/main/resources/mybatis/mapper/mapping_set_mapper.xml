@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.IMappingSetDao">
+
+    <select id="selectAll" resultType="vip.changpeng.myi18n.infrastructure.dao.po.MappingSetPO">
+        select * from i18n_mapping_set order by id
+    </select>
+
+    <select id="selectById" resultType="vip.changpeng.myi18n.infrastructure.dao.po.MappingSetPO">
+        select * from i18n_mapping_set where id = #{id}
+    </select>
+
+    <insert id="upsert" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.MappingSetPO">
+        insert into i18n_mapping_set (id, namespace, match_whole_value, enabled, description, row_version,
+                                      updated_by, create_time, update_time)
+        values (#{id}, #{namespace}, #{matchWholeValue}, #{enabled}, #{description}, #{rowVersion},
+                #{updatedBy}, #{createTime}, #{updateTime})
+        on duplicate key update
+            namespace = values(namespace),
+            match_whole_value = values(match_whole_value),
+            enabled = values(enabled),
+            description = values(description),
+            row_version = row_version + 1,
+            updated_by = values(updated_by),
+            update_time = values(update_time)
+    </insert>
+
+    <delete id="deleteById">
+        delete from i18n_mapping_set where id = #{id}
+    </delete>
+</mapper>

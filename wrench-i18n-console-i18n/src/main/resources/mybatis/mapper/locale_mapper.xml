@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.ILocaleDao">
+
+    <select id="selectAll" resultType="vip.changpeng.myi18n.infrastructure.dao.po.LocalePO">
+        select * from i18n_locale order by sort, locale_tag
+    </select>
+
+    <insert id="upsert" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.LocalePO">
+        insert into i18n_locale (locale_tag, alias_codes, fallback, direction, enabled, display_name, remark, sort,
+                                 create_time, update_time)
+        values (#{localeTag}, #{aliasCodes}, #{fallback}, #{direction}, #{enabled}, #{displayName}, #{remark}, #{sort},
+                #{createTime}, #{updateTime})
+        on duplicate key update
+            alias_codes = values(alias_codes),
+            fallback = values(fallback),
+            direction = values(direction),
+            enabled = values(enabled),
+            display_name = values(display_name),
+            remark = values(remark),
+            sort = values(sort),
+            update_time = values(update_time)
+    </insert>
+</mapper>

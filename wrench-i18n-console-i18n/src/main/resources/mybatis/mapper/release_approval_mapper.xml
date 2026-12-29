@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.IReleaseApprovalDao">
+
+    <insert id="insert" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.ReleaseApprovalPO"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into i18n_release_approval (scope, status, draft_fingerprint, note, requested_by, requested_at,
+                                           approved_by, approved_at, approval_note, publish_at,
+                                           schedule_status, schedule_error)
+        values (#{scope}, #{status}, #{draftFingerprint}, #{note}, #{requestedBy}, #{requestedAt},
+                #{approvedBy}, #{approvedAt}, #{approvalNote}, #{publishAt},
+                #{scheduleStatus}, #{scheduleError})
+    </insert>
+
+    <select id="selectById" resultType="vip.changpeng.myi18n.infrastructure.dao.po.ReleaseApprovalPO">
+        select * from i18n_release_approval where id = #{id}
+    </select>
+
+    <select id="selectByScope" resultType="vip.changpeng.myi18n.infrastructure.dao.po.ReleaseApprovalPO">
+        select * from i18n_release_approval
+        where scope = #{scope}
+        order by id desc
+        limit #{limit}
+    </select>
+
+    <select id="selectDueScheduled" resultType="vip.changpeng.myi18n.infrastructure.dao.po.ReleaseApprovalPO">
+        select * from i18n_release_approval
+        where status = 'APPROVED'
+          and schedule_status = 'SCHEDULED'
+          and publish_at is not null
+          and publish_at &lt;= #{now}
+        order by publish_at asc, id asc
+        limit #{limit}
+    </select>
+
+    <update id="update" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.ReleaseApprovalPO">
+        update i18n_release_approval
+        set status = #{status},
+            approved_by = #{approvedBy},
+            approved_at = #{approvedAt},
+            approval_note = #{approvalNote},
+            publish_at = #{publishAt},
+            schedule_status = #{scheduleStatus},
+            schedule_error = #{scheduleError}
+        where id = #{id}
+    </update>
+</mapper>

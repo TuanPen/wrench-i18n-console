@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.IActivePointerDao">
+
+    <select id="selectByScope" resultType="vip.changpeng.myi18n.infrastructure.dao.po.ActivePointerPO">
+        select * from i18n_active_pointer where scope = #{scope}
+    </select>
+
+    <insert id="insertIgnore">
+        insert ignore into i18n_active_pointer (scope, active_version, emergency_disabled, row_version,
+                                                updated_by, update_time)
+        values (#{scope}, 0, 0, 0, #{operator}, now(3))
+    </insert>
+
+    <update id="casActive">
+        update i18n_active_pointer
+        set previous_version = active_version,
+            active_version = #{newVersion},
+            row_version = row_version + 1,
+            updated_by = #{operator},
+            update_time = now(3)
+        where scope = #{scope}
+          and active_version = #{expectVersion}
+    </update>
+
+    <update id="updateEmergency">
+        update i18n_active_pointer
+        set emergency_disabled = #{disabled},
+            emergency_reason = #{reason},
+            emergency_until = #{until},
+            row_version = row_version + 1,
+            updated_by = #{operator},
+            update_time = now(3)
+        where scope = #{scope}
+    </update>
+</mapper>

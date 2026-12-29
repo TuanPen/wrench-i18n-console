@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.IRuleDao">
+
+    <select id="selectByScope" resultType="vip.changpeng.myi18n.infrastructure.dao.po.RulePO">
+        select * from i18n_rule where scope = #{scope} order by priority, id
+    </select>
+
+    <delete id="deleteByScope">
+        delete from i18n_rule where scope = #{scope}
+    </delete>
+
+    <insert id="insert" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.RulePO" useGeneratedKeys="true" keyProperty="id">
+        insert into i18n_rule (scope, priority, enabled, name, condition_json, action_json, remark, row_version,
+                               updated_by, create_time, update_time)
+        values (#{scope}, #{priority}, #{enabled}, #{name}, #{conditionJson}, #{actionJson}, #{remark}, #{rowVersion},
+                #{updatedBy}, #{createTime}, #{updateTime})
+    </insert>
+</mapper>

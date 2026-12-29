@@ -1,6 +1,6 @@
 # Wrench i18n 控制台（独立项目）
 
-独立的国际化管理控制台（前端 + 后端 + Flyway 数据库迁移脚本），通过 Maven 依赖引入 `wrench-i18n` 组件核心库（`wrench-i18n-types/domain/api/case/infrastructure/trigger`），在控制台进程内运行管理 API、发布/回滚与快照分发。组件仓库 `D:/IdeaProjects/wrench-i18n` 保持纯组件，不包含本控制台代码。
+独立的国际化管理控制台（前端 + 后端 + 控制面实现 + Flyway 数据库迁移脚本）。国际化控制面已整体迁入本项目 `wrench-i18n-console-i18n` 单模块（包名沿用 `vip.changpeng.myi18n.{api.dto.admin,domain,cases,infrastructure,trigger}`），在控制台进程内运行管理 API、发布/回滚与快照分发；只从组件库 `D:/IdeaProjects/wrench-i18n` 引入契约与共享内核（`wrench-i18n-types/protocol/core`，不依赖 `runtime`）。
 
 ## 模块
 
@@ -10,7 +10,8 @@
 | `wrench-i18n-console-framework` | 安全、数据源、缓存、Web 配置（已放开 `/inner/v1/distribution/**`） |
 | `wrench-i18n-console-system` | 保留的用户/角色/菜单/日志/配置服务（页面已按最小壳清理） |
 | `wrench-i18n-console-common` | 通用工具与实体 |
-| 核心库（外部依赖） | `wrench-i18n-types/domain/api/case/infrastructure/trigger` 提供国际化控制面 |
+| `wrench-i18n-console-i18n` | 国际化控制面（单模块 + 内部包分层）：管理端 DTO、领域、用例、DAO/Mapper/仓储/分发/机翻、管理/分发接口（18 个 mapper XML 位于 `src/main/resources/mybatis/mapper/`） |
+| 共享契约（外部依赖） | `wrench-i18n-types` / `wrench-i18n-protocol` / `wrench-i18n-core`；`wrench-i18n-runtime` 仅 test scope（`ConsoleSidecarE2ETest` 内嵌启动数据面） |
 
 已移除：定时任务与代码生成模块及对应启动依赖；字典/通知页面与控制器；部门/岗位/数据权限（组织树、归属部门、岗位、角色数据范围）全部清理，仅保留用户/角色/菜单/日志/参数；部门、岗位及数据权限相关表与列由 Flyway V7 删除，代码生成器遗留表由 V6 删除。
 

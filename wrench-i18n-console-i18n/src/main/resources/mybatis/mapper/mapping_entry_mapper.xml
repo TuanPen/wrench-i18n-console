@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.IMappingEntryDao">
+
+    <select id="selectBySetId" resultType="vip.changpeng.myi18n.infrastructure.dao.po.MappingEntryPO">
+        select * from i18n_mapping_entry where set_id = #{setId} order by source_value, locale
+    </select>
+
+    <select id="selectAll" resultType="vip.changpeng.myi18n.infrastructure.dao.po.MappingEntryPO">
+        select * from i18n_mapping_entry order by set_id, source_value, locale
+    </select>
+
+    <delete id="deleteBySetId">
+        delete from i18n_mapping_entry where set_id = #{setId}
+    </delete>
+
+    <insert id="batchInsert">
+        insert into i18n_mapping_entry (set_id, source_value, locale, target_value)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.setId}, #{item.sourceValue}, #{item.locale}, #{item.targetValue})
+        </foreach>
+    </insert>
+</mapper>

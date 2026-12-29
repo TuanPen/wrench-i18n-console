@@ -22,6 +22,7 @@
         <module>wrench-i18n-console-common</module>
         <module>wrench-i18n-console-system</module>
         <module>wrench-i18n-console-framework</module>
+        <module>wrench-i18n-console-i18n</module>
         <module>wrench-i18n-console-admin</module>
     </modules>
 
@@ -99,27 +100,12 @@
             </dependency>
             <dependency>
                 <groupId>vip.changpeng</groupId>
-                <artifactId>wrench-i18n-domain</artifactId>
+                <artifactId>wrench-i18n-protocol</artifactId>
                 <version>${wrench-i18n.version}</version>
             </dependency>
             <dependency>
                 <groupId>vip.changpeng</groupId>
-                <artifactId>wrench-i18n-api</artifactId>
-                <version>${wrench-i18n.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>vip.changpeng</groupId>
-                <artifactId>wrench-i18n-case</artifactId>
-                <version>${wrench-i18n.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>vip.changpeng</groupId>
-                <artifactId>wrench-i18n-infrastructure</artifactId>
-                <version>${wrench-i18n.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>vip.changpeng</groupId>
-                <artifactId>wrench-i18n-trigger</artifactId>
+                <artifactId>wrench-i18n-core</artifactId>
                 <version>${wrench-i18n.version}</version>
             </dependency>
             <!-- 控制面已不再传递依赖数据面运行时；仅端到端测试内嵌启动 SidecarTestApp 时使用 -->
@@ -142,6 +128,11 @@
             <dependency>
                 <groupId>vip.changpeng</groupId>
                 <artifactId>wrench-i18n-console-framework</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>vip.changpeng</groupId>
+                <artifactId>wrench-i18n-console-i18n</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <!-- 控制台第三方依赖 -->

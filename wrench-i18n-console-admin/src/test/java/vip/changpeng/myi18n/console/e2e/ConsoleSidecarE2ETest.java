@@ -486,7 +486,8 @@ class ConsoleSidecarE2ETest {
         assertTrue(mtDenied.path("info").asText().contains("未配置机翻接口"), mtDenied.toString());
         JsonNode task = data(admin(HttpMethod.POST, "/collab/review-tasks", Map.of(
                 "title", "审校订单文案", "namespace", "order", "locale", "en-US",
-                "assignee", "translator_e2e", "note", "e2e 任务")));
+                "assignee", "translator_e2e", "note", "e2e 任务",
+                "keyIds", List.of(cancelId))));
         long taskId = task.path("id").asLong();
         assertEquals("PENDING", task.path("status").asText());
         JsonNode completed = data(adminAs(translatorToken, HttpMethod.POST,

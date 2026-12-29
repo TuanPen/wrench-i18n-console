@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.ISimulateSampleDao">
+
+    <insert id="insert" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.SimulateSamplePO"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into i18n_simulate_sample (name, route, content_type, locale, accept_language, user_locale,
+                                          cookie_locale, route_default_locale, opt_out, body, created_by, create_time)
+        values (#{name}, #{route}, #{contentType}, #{locale}, #{acceptLanguage}, #{userLocale},
+                #{cookieLocale}, #{routeDefaultLocale}, #{optOut}, #{body}, #{createdBy}, #{createTime})
+    </insert>
+
+    <update id="update" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.SimulateSamplePO">
+        update i18n_simulate_sample
+        set name = #{name}, route = #{route}, content_type = #{contentType}, locale = #{locale},
+            accept_language = #{acceptLanguage}, user_locale = #{userLocale}, cookie_locale = #{cookieLocale},
+            route_default_locale = #{routeDefaultLocale}, opt_out = #{optOut}, body = #{body}
+        where id = #{id}
+    </update>
+
+    <delete id="delete">
+        delete from i18n_simulate_sample where id = #{id}
+    </delete>
+
+    <select id="selectRecent" resultType="vip.changpeng.myi18n.infrastructure.dao.po.SimulateSamplePO">
+        select * from i18n_simulate_sample order by id desc limit #{limit}
+    </select>
+
+    <select id="selectById" resultType="vip.changpeng.myi18n.infrastructure.dao.po.SimulateSamplePO">
+        select * from i18n_simulate_sample where id = #{id}
+    </select>
+</mapper>

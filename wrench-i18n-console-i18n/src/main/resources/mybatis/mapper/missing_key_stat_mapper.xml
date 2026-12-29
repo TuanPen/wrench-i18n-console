@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.IMissingKeyStatDao">
+
+    <insert id="batchAccumulate">
+        insert into i18n_missing_key_stat (namespace, key_name, locale, missing_count, first_seen, last_seen)
+        values
+        <foreach collection="list" item="it" separator=",">
+            (#{it.namespace}, #{it.keyName}, #{it.locale}, #{it.missingCount}, #{it.firstSeen}, #{it.lastSeen})
+        </foreach>
+        on duplicate key update
+            missing_count = missing_count + values(missing_count),
+            last_seen = values(last_seen)
+    </insert>
+
+    <select id="selectTop" resultType="vip.changpeng.myi18n.infrastructure.dao.po.MissingKeyStatPO">
+        select namespace, key_name, locale, missing_count, first_seen, last_seen
+        from i18n_missing_key_stat
+        <where>
+            <if test="namespace != null and namespace != ''">
+                namespace = #{namespace}
+            </if>
+        </where>
+        order by missing_count desc, last_seen desc
+        limit #{limit}
+    </select>
+</mapper>

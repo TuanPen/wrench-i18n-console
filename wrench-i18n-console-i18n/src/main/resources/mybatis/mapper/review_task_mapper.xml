@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.IReviewTaskDao">
+
+    <select id="selectList" resultType="vip.changpeng.myi18n.infrastructure.dao.po.ReviewTaskPO">
+        select * from i18n_review_task
+        <where>
+            <if test="status != null and status != ''">and status = #{status}</if>
+            <if test="assignee != null and assignee != ''">and assignee = #{assignee}</if>
+        </where>
+        order by id desc
+        limit #{limit}
+    </select>
+
+    <select id="selectById" resultType="vip.changpeng.myi18n.infrastructure.dao.po.ReviewTaskPO">
+        select * from i18n_review_task where id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.ReviewTaskPO"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into i18n_review_task (title, namespace, locale, assignee, status, due_date, note, key_ids,
+                                      created_by, create_time, updated_by, update_time)
+        values (#{title}, #{namespace}, #{locale}, #{assignee}, #{status}, #{dueDate}, #{note}, #{keyIds},
+                #{createdBy}, #{createTime}, #{updatedBy}, #{updateTime})
+    </insert>
+
+    <update id="update" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.ReviewTaskPO">
+        update i18n_review_task
+        set title = #{title},
+            namespace = #{namespace},
+            locale = #{locale},
+            assignee = #{assignee},
+            status = #{status},
+            due_date = #{dueDate},
+            note = #{note},
+            key_ids = #{keyIds},
+            updated_by = #{updatedBy},
+            update_time = #{updateTime}
+        where id = #{id}
+    </update>
+</mapper>

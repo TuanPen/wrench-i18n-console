@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.IReleaseDao">
+
+    <select id="selectMaxVersion" resultType="java.lang.Long">
+        select max(version) from i18n_release
+    </select>
+
+    <insert id="insert" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.ReleasePO">
+        insert into i18n_release (version, scope, status, manifest_checksum, shard_count, key_count, summary_json,
+                                  created_by, create_time, note)
+        values (#{version}, #{scope}, #{status}, #{manifestChecksum}, #{shardCount}, #{keyCount}, #{summaryJson},
+                #{createdBy}, #{createTime}, #{note})
+    </insert>
+
+    <update id="updateStatus" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.ReleasePO">
+        update i18n_release
+        set status = #{status},
+            manifest_checksum = #{manifestChecksum},
+            shard_count = #{shardCount},
+            key_count = #{keyCount},
+            summary_json = #{summaryJson}
+        where version = #{version}
+    </update>
+
+    <select id="selectByVersion" resultType="vip.changpeng.myi18n.infrastructure.dao.po.ReleasePO">
+        select * from i18n_release where version = #{version}
+    </select>
+
+    <select id="selectAllByScope" resultType="vip.changpeng.myi18n.infrastructure.dao.po.ReleasePO">
+        select * from i18n_release where scope = #{scope} order by version desc limit 100
+    </select>
+
+    <select id="selectReady" resultType="vip.changpeng.myi18n.infrastructure.dao.po.ReleasePO">
+        select * from i18n_release where status = 'READY' order by version desc limit 100
+    </select>
+</mapper>

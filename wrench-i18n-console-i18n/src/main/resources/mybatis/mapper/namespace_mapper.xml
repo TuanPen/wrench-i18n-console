@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="vip.changpeng.myi18n.infrastructure.dao.INamespaceDao">
+
+    <select id="selectAll" resultType="vip.changpeng.myi18n.infrastructure.dao.po.NamespacePO">
+        select * from i18n_namespace order by namespace
+    </select>
+
+    <select id="selectByName" resultType="vip.changpeng.myi18n.infrastructure.dao.po.NamespacePO">
+        select * from i18n_namespace where namespace = #{namespace}
+    </select>
+
+    <insert id="upsert" parameterType="vip.changpeng.myi18n.infrastructure.dao.po.NamespacePO">
+        insert into i18n_namespace (namespace, app_channel, missing_policy, embedded_marker_enabled, description,
+                                    enabled, create_time, update_time)
+        values (#{namespace}, #{appChannel}, #{missingPolicy}, #{embeddedMarkerEnabled}, #{description},
+                #{enabled}, #{createTime}, #{updateTime})
+        on duplicate key update
+            app_channel = values(app_channel),
+            missing_policy = values(missing_policy),
+            embedded_marker_enabled = values(embedded_marker_enabled),
+            description = values(description),
+            enabled = values(enabled),
+            update_time = values(update_time)
+    </insert>
+</mapper>
