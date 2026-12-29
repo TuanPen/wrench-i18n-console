@@ -135,8 +135,9 @@ class ConsoleSidecarE2ETest {
         JsonNode health = readJson(rawGet(consoleUrl + "/actuator/health"));
         assertEquals("UP", health.path("status").asText());
 
-        // 2. 测试环境关闭验证码，避免依赖图形验证码
+        // 2. 测试环境关闭验证码，避免依赖图形验证码；清理演示案例种子数据，避免与用例数据冲突
         disableCaptcha();
+        cleanDemoSeed();
         createUser("editor_e2e", 101, "编辑E2E");
         createUser("translator_e2e", 102, "译员E2E");
         adminToken = login("admin", "admin123");
@@ -508,6 +509,16 @@ class ConsoleSidecarE2ETest {
     }
 
     // ==================== 辅助方法 ====================
+
+    private void cleanDemoSeed() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+             Statement statement = connection.createStatement()) {
+            for (String table : List.of("i18n_translation", "i18n_key", "i18n_mapping_entry", "i18n_mapping_set",
+                    "i18n_rule", "i18n_namespace", "i18n_simulate_sample", "i18n_glossary", "i18n_missing_key_stat")) {
+                statement.executeUpdate("delete from " + table);
+            }
+        }
+    }
 
     private void disableCaptcha() throws Exception {
         try (Connection connection = dataSource.getConnection();
