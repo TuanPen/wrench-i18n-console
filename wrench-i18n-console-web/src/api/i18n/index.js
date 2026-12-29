@@ -5,6 +5,9 @@ const BASE = '/api/v1/admin'
 export function listNamespaces() {
   return request({ url: `${BASE}/namespaces`, method: 'get' })
 }
+export function createNamespace(data) {
+  return request({ url: `${BASE}/namespaces`, method: 'post', data })
+}
 export function saveNamespace(data) {
   return request({ url: `${BASE}/namespaces`, method: 'put', data })
 }

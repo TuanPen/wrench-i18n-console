@@ -2,7 +2,7 @@
   <div class="app-container">
     <el-form :inline="true" :model="queryParams">
       <el-form-item>
-        <el-button type="primary" @click="handleAdd">新增命名空间</el-button>
+        <el-button type="primary" v-hasPermi="['i18n:namespace:edit']" @click="handleAdd">新增命名空间</el-button>
         <el-button @click="getList">刷新</el-button>
       </el-form-item>
     </el-form>
@@ -22,7 +22,7 @@
       <el-table-column label="更新时间" prop="updateTime" width="180" />
       <el-table-column label="操作" width="100" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+          <el-button link type="primary" v-hasPermi="['i18n:namespace:edit']" @click="handleEdit(row)">编辑</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -63,7 +63,7 @@
 <script setup name="I18nNamespace">
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listNamespaces, saveNamespace } from '@/api/i18n'
+import { listNamespaces, createNamespace, saveNamespace } from '@/api/i18n'
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -112,7 +112,11 @@ function submitForm() {
     if (!valid) return
     submitting.value = true
     try {
-      await saveNamespace(form.value)
+      if (isEdit.value) {
+        await saveNamespace(form.value)
+      } else {
+        await createNamespace(form.value)
+      }
       ElMessage.success('保存成功')
       open.value = false
       getList()

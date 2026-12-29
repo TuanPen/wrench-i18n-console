@@ -2,7 +2,7 @@
   <div class="app-container">
     <el-form :inline="true">
       <el-form-item>
-        <el-button type="primary" @click="handleAdd">新增语言</el-button>
+        <el-button type="primary" v-hasPermi="['i18n:locale:edit']" @click="handleAdd">新增语言</el-button>
         <el-button @click="getList">刷新</el-button>
       </el-form-item>
     </el-form>
@@ -22,7 +22,7 @@
       <el-table-column label="更新时间" prop="updateTime" width="180" />
       <el-table-column label="操作" width="100" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+          <el-button link type="primary" v-hasPermi="['i18n:locale:edit']" @click="handleEdit(row)">编辑</el-button>
         </template>
       </el-table-column>
     </el-table>
