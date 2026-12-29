@@ -40,4 +40,4 @@ npm run build:prod
 - 国际化管理接口：`/api/v1/admin/**`
 - 数据面分发接口：`/inner/v1/distribution/**`（由数据面进程调用）
 
-数据库初始化由后端启动时的 Flyway 自动完成，无需手工导入 SQL。ICU 模板编写规则见 [`../docs/icu-template-guide.md`](../docs/icu-template-guide.md)，后端与启动说明见 [`../README.md`](../README.md)。
+数据库初始化由后端启动时的 Flyway 自动完成，无需手工导入 SQL。后端与启动说明见 [`../README.md`](../README.md)。

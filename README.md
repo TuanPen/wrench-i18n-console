@@ -19,7 +19,7 @@
 
 - **运行概览**：展示系统状态与业务指标，并探测数据面延迟与版本。
 - **词条与译文**：按命名空间维护词条，支持多语言译文、审校、废弃、批量审校、批量废弃、跨语言复制、CSV/JSON 导入导出以及 TS/Java/JSON 常量导出；译文格式支持 `PLAIN` 与 `ICU`。
-- **ICU 编辑器**：在词条与译文页面提供片段插入、实时语法校验、参数签名检查、渲染预览，保存前统一拦截语法错误、超长和跨语言占位符签名不一致。完整规则见 [`docs/icu-template-guide.md`](docs/icu-template-guide.md)。
+- **ICU 编辑器**：在词条与译文页面提供片段插入、实时语法校验、参数签名检查、渲染预览，保存前统一拦截语法错误、超长和跨语言占位符签名不一致。
 - **命名空间与语言注册**：维护命名空间、缺词策略、语言标签、别名、回退关系、文字方向与中文备注。
 - **转换规则与映射集**：配置路由、条件、动作、字段映射、字段格式化与精确值映射集，支持规则优先级与冲突校验。
 - **发布与回滚**：发布校验、草稿差异、快照构建、发布审批与定时发布、版本列表与版本差异、回滚、应急总闸及到期自动恢复、操作审计。
@@ -161,8 +161,8 @@ mvn -B -pl wrench-i18n-console-admin -am test -Dtest=ConsoleSidecarE2ETest \
 
 ## 相关仓库
 
-- [`wrench-i18n`](../wrench-i18n)：组件库与数据面
-- [`wrench-i18n-scg-demo`](../wrench-i18n-scg-demo)：Spring Cloud Gateway 薄钩子与示例页面
+- [`wrench-i18n`](https://github.com/TuanPen/wrench-i18n)：组件库与数据面
+- [`wrench-i18n-scg-demo`](https://github.com/TuanPen/wrench-i18n-scg-demo)：Spring Cloud Gateway 薄钩子与示例页面
 
 ## 许可证
 

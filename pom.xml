@@ -17,6 +17,18 @@
     <packaging>pom</packaging>
     <name>wrench-i18n-console</name>
     <description>Wrench i18n 控制台与管理后台（依赖 wrench-i18n 核心组件）</description>
+    <url>https://github.com/TuanPen/wrench-i18n-console</url>
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+        </license>
+    </licenses>
+    <scm>
+        <url>https://github.com/TuanPen/wrench-i18n-console</url>
+        <connection>scm:git:https://github.com/TuanPen/wrench-i18n-console.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/TuanPen/wrench-i18n-console.git</developerConnection>
+    </scm>
 
     <modules>
         <module>wrench-i18n-console-common</module>
