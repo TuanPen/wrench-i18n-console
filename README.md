@@ -166,6 +166,17 @@ CI 见 `.github/workflows/ci.yml`（配置私服 Secrets 时自动从私服取�
 - 缺失词条：展示数据面定时上报的缺失 key、语言、累计次数与首末出现时间；支持「补录词条」一键跳转词条新增并预填命名空间/模块/词条名；
 - 转换模拟器：输入路由、语言、示例 JSON，调用数据面同一转换管线，展示 verdict/生效语言/命中规则/渲染与缺失词条/字段映射与格式化命中数/响应头 Delta/最终 body，并支持保存、加载、删除调试样例（`i18n_simulate_sample` 表）。
 
+## ICU 模板编写规则
+
+译文格式 `format` 支持 `PLAIN`（纯文本，不解析占位符）与 `ICU`（按 ICU MessageFormat 子集解析）。完整规则、示例与常见错误见 [`docs/icu-template-guide.md`](docs/icu-template-guide.md)，要点如下：
+
+- **基础占位符**：`{name}` 文本、`{name, number[, integer|percent|currency|<DecimalFormat>]}`、`{name, date[, short|medium|long|full|<DateTimeFormatter>]}`、`{name, time, ...}`；
+- **分支**：`{name, plural, ...}`、`{name, selectordinal, ...}`、`{name, select, ...}` 必须包含 `other` 分支，选择器不可重复；`plural`/`selectordinal` 支持 `=0` 等精确值及 `zero/one/two/few/many/other`；分支内 `#` 渲染为当前复数值；
+- **转义**：仅使用 `\{`、`\}`、`\\`；单引号不是转义符，其他 `\x` 会输出字符 `x`；
+- **命名与限制**：参数名 `[A-Za-z_][A-Za-z0-9_]{0,31}`，同名参数类型必须一致；单条译文 ≤ 1000 字符、参数 ≤ 16 个、分支嵌套 ≤ 4 层；
+- **签名校验**：同一 key 各语言译文的参数签名（`参数名:种类`，如 `n:PLURAL`）必须一致，否则保存报 `4105`；ICU 语法错误报 `4102`；`PLAIN` 视为空签名；
+- **渲染降级**：运行时缺参、类型不符或格式非法按缺失词条处理并返回可读文案，不暴露 `$i18n{...}` 标记；`plural`/`select`/`selectordinal` 缺参走 `other` 分支。
+
 ## 多实例与 MinIO（S3）分发
 
 数据面只通过控制台的 `/inner/v1/distribution/**` 拉取快照，控制台多实例部署时把分发产物从本地目录切换为 S3（MinIO），数据面不需要任何 S3 配置：
